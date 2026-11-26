@@ -28,7 +28,7 @@ try {
   if ((Msg 'Criar um atalho na Área de Trabalho também?' 'YesNo' 'Question') -eq 'Yes') { $links += (Join-Path ([Environment]::GetFolderPath('Desktop')) "$name.lnk") }
   foreach ($l in $links) {
     $s = $ws.CreateShortcut($l); $s.TargetPath = $conhost; $s.Arguments = $run
-    $s.IconLocation = "$env:WINDIR\System32\WindowsSandbox.exe,0"; $s.Description = 'Abre o Windows Sandbox já configurado'; $s.Save()
+    $s.IconLocation = "$dest\icone.ico,0"; $s.Description = 'Abre o Windows Sandbox já configurado'; $s.Save()
   }
   $links | Set-Content "$dest\atalhos.txt" -Encoding utf8
 
@@ -36,7 +36,7 @@ try {
   New-Item $k -Force | Out-Null
   $ver = (Get-Content (Join-Path $PSScriptRoot 'VERSION') -ErrorAction SilentlyContinue | Select-Object -First 1)
   @{ DisplayName = $name; DisplayVersion = "$ver"; Publisher = 'toybile'; InstallLocation = $dest; NoModify = 1; NoRepair = 1
-     DisplayIcon = "$env:WINDIR\System32\WindowsSandbox.exe"
+     DisplayIcon = "$dest\icone.ico"
      UninstallString = "$conhost --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$dest\uninstall.ps1`"" }.GetEnumerator() |
     ForEach-Object { New-ItemProperty $k $_.Key -Value $_.Value -Force | Out-Null }
 
