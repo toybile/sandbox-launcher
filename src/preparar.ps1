@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = 'Continue'
+$ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
 $cfg = 'C:\Config'
@@ -30,7 +30,8 @@ function Reg($path, $name, $val, $type = 'DWord') {
 
 $searchUrl = if ($o.busca -eq 'DuckDuckGo') { 'https://duckduckgo.com/' } else { 'https://www.google.com/' }
 $apps = @($o.apps)
-$total = [math]::Max(1, $apps.Count)
+$pcApps = @($o.appsPc | Where-Object { $_ })
+$total = [math]::Max(1, $apps.Count + $pcApps.Count)
 $i = 0
 
 St 2 'Ajustando o Windows'
@@ -169,6 +170,51 @@ foreach ($a in $apps) {
   } catch { "$a falhou: $_" }
 }
 
+# Apps do PC: winget primeiro; se falhar, a pasta do PC (só leitura) ou o instalador escolhido
+function Get-Winget {
+  $wg = "$env:LOCALAPPDATA\Microsoft\WindowsApps\winget.exe"
+  if (Test-Path $wg) { return $wg }
+  if ($script:wingetFailed) { return $null }
+  try {
+    St ([int](5 + 85 * $i / $total)) 'Preparando o winget'
+    $r = Invoke-RestMethod 'https://api.github.com/repos/microsoft/winget-cli/releases/latest' -UserAgent 'sandbox'
+    $bundle = Get-File ($r.assets | Where-Object name -match '\.msixbundle$' | Select-Object -First 1).browser_download_url 'winget.msixbundle'
+    $deps = Get-File ($r.assets | Where-Object name -match 'Dependencies\.zip$' | Select-Object -First 1).browser_download_url 'wgdeps.zip'
+    Expand-Archive $deps "$env:TEMP\wgdeps" -Force
+    Get-ChildItem "$env:TEMP\wgdeps" -Recurse -Filter *.appx | Where-Object { $_.FullName -match 'x64' } | ForEach-Object { Add-AppxPackage $_.FullName -ErrorAction SilentlyContinue }
+    Add-AppxPackage $bundle
+    if (Test-Path $wg) { $u = Start-Process $wg 'source update --disable-interactivity' -PassThru -WindowStyle Hidden; [void]$u.WaitForExit(180000); "winget source update: $($u.ExitCode)"; return $wg }
+  } catch { "winget: $_" }
+  $script:wingetFailed = $true; $null
+}
+$pcLinks = @{}
+foreach ($a in $pcApps) {
+  $i++
+  St ([int](5 + 85 * ($i - 1) / $total)) "Instalando $($a.n) ($i de $total)"
+  $ok = $false
+  try {
+    if ($a.id) {
+      $wg = Get-Winget | Where-Object { $_ -like '*winget.exe' } | Select-Object -Last 1
+      if ($wg) {
+        $p = Start-Process $wg "install --id `"$($a.id)`" -e --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity" -PassThru -WindowStyle Hidden
+        if (-not $p.WaitForExit(600000)) { try { $p.Kill() } catch {} }
+        $ok = ($p.ExitCode -eq 0); "$($a.n) via winget: codigo $($p.ExitCode)"
+      }
+    }
+    if (-not $ok -and $a.pasta -and $a.exe -and (Test-Path (Join-Path $a.pasta $a.exe))) {
+      $lnk = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\$($a.n -replace '[\\/:*?""<>|]', '').lnk"
+      $l = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk); $l.TargetPath = Join-Path $a.pasta $a.exe; $l.WorkingDirectory = $a.pasta; $l.Save()
+      $pcLinks[$a.n] = $lnk; $ok = $true; "$($a.n): usando a pasta do PC"
+    }
+    if (-not $ok -and $a.arquivo -and (Test-Path $a.arquivo)) {
+      if ($a.arquivo -match '\.msi$') { Run-Wait msiexec "/i `"$($a.arquivo)`" /qn"; "$($a.n): instalador msi" }
+      else { Start-Process $a.arquivo; "$($a.n): instalador aberto para concluir na tela" }
+      $ok = $true
+    }
+    if (-not $ok) { "$($a.n) falhou: sem winget, pasta ou instalador" }
+  } catch { "$($a.n) falhou: $_" }
+}
+
 St 92 'Arrumando a barra de tarefas'
 $names = @{
   'Firefox' = 'Firefox'; 'Chrome' = 'Google Chrome'; '7-Zip' = '7-Zip File Manager'; 'VLC' = 'VLC media player'
@@ -177,7 +223,13 @@ $names = @{
 }
 $roots = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs"
 $entries = @()
+$pcNames = @($pcApps | ForEach-Object { $_.n })
 foreach ($a in @($o.fixar)) {
+  if ($pcNames -contains $a) {
+    $lnk = if ($pcLinks[$a]) { Get-Item $pcLinks[$a] } else { Get-ChildItem $roots -Recurse -Filter "*$a*.lnk" -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch 'unins|uninstall|desinst' } | Select-Object -First 1 }
+    if ($lnk) { $entries += "<taskbar:DesktopApp DesktopApplicationLinkPath=`"$($lnk.FullName)`" />" } else { "Atalho de $a nao encontrado" }
+    continue
+  }
   if ($apps -notcontains $a -or -not $names[$a]) { continue }
   $lnk = Get-ChildItem $roots -Recurse -Filter "$($names[$a]).lnk" -ErrorAction SilentlyContinue | Select-Object -First 1
   if ($lnk) { $entries += "<taskbar:DesktopApp DesktopApplicationLinkPath=`"$($lnk.FullName)`" />" } else { "Atalho de $a nao encontrado" }

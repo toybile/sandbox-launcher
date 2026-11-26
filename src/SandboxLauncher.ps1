@@ -18,14 +18,15 @@ public static class Dwm {
 "@
 
 $cfgDir   = $PSScriptRoot
-$dataDir  = Join-Path $env:LOCALAPPDATA 'Sandbox Launcher'
+# Modo portátil: com um portatil.txt ao lado do script, os dados ficam nesta mesma pasta
+$dataDir  = if (Test-Path (Join-Path $cfgDir 'portatil.txt')) { $cfgDir } else { Join-Path $env:LOCALAPPDATA 'Sandbox Launcher' }
 New-Item -ItemType Directory -Force $dataDir | Out-Null
 $presetsF = "$dataDir\predefinicoes.json"
 $lastF    = "$dataDir\ultima-escolha.json"
 $settingsF = "$dataDir\config.json"
 $shareDir = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Sandbox Compartilhado'
-try { $cfgJ = Get-Content $settingsF -Raw -Encoding utf8 | ConvertFrom-Json; if ($cfgJ.pastaCompartilhada) { $shareDir = $cfgJ.pastaCompartilhada } } catch {}
-$statusD  = Join-Path $env:LOCALAPPDATA 'Sandbox Launcher\status'
+try { $cfgJ = Get-Content $settingsF -Raw -Encoding utf8 -ErrorAction Stop | ConvertFrom-Json; if ($cfgJ.pastaCompartilhada) { $shareDir = $cfgJ.pastaCompartilhada } } catch {}
+$statusD  = Join-Path $dataDir 'status'
 $totalGB  = [math]::Floor((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
 $maxGB    = [math]::Max(4, $totalGB - 4)
 
@@ -50,6 +51,14 @@ try { $light = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersio
 $dark = ($light -eq 0)
 if ($dark) { $T = @{ Card = '#0FFFFFFF'; Hover = '#0DFFFFFF'; Line = '#1AFFFFFF'; Fg = '#FFFFFF'; Sub = '#B8FFFFFF'; Acc = '#60CDFF'; AccFg = '#000000'; Off = '#A0FFFFFF'; Seg = '#14FFFFFF'; Btn = '#14FFFFFF'; Foot = '#08FFFFFF'; Toast = '#F2303030'; Input = '#1AFFFFFF' } }
 else       { $T = @{ Card = '#B3FFFFFF'; Hover = '#0A000000'; Line = '#14000000'; Fg = '#1A1A1A'; Sub = '#5F5F5F'; Acc = '#0067C0'; AccFg = '#FFFFFF'; Off = '#8A8A8A'; Seg = '#0D000000'; Btn = '#B3FFFFFF'; Foot = '#66FFFFFF'; Toast = '#F7FFFFFF'; Input = '#CCFFFFFF' } }
+# Cor de destaque do Windows (a mesma que o Windows 11 usa em botões e interruptores)
+try {
+  $uiS = [Windows.UI.ViewManagement.UISettings, Windows.UI.ViewManagement, ContentType = WindowsRuntime]::new()
+  $cv = $uiS.GetColorValue([Windows.UI.ViewManagement.UIColorType]$(if ($dark) { 'AccentLight2' } else { 'AccentDark1' }))
+  $T.Acc = '#{0:X2}{1:X2}{2:X2}' -f $cv.R, $cv.G, $cv.B
+  $T.AccFg = $(if ((0.299 * $cv.R + 0.587 * $cv.G + 0.114 * $cv.B) -gt 150) { '#000000' } else { '#FFFFFF' })
+} catch {}
+$iconF = Join-Path $cfgDir 'icone.ico'
 
 [xml]$xaml = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -228,8 +237,9 @@ $OP = [Windows.UIElement]::OpacityProperty
 $subStyle = $w.FindResource('Sub'); $swStyle = $w.FindResource('Sw'); $segStyle = $w.FindResource('Seg')
 
 try {
-  $ico = [System.Drawing.Icon]::ExtractAssociatedIcon("$env:WINDIR\System32\WindowsSandbox.exe")
-  $c.AppIco.Source = [Windows.Interop.Imaging]::CreateBitmapSourceFromHIcon($ico.Handle, [Windows.Int32Rect]::Empty, [Windows.Media.Imaging.BitmapSizeOptions]::FromEmptyOptions())
+  $dec = New-Object Windows.Media.Imaging.IconBitmapDecoder((New-Object Uri $iconF), 'None', 'OnLoad')
+  $w.Icon = $dec.Frames | Sort-Object { $_.PixelWidth } -Descending | Select-Object -First 1
+  $c.AppIco.Source = $dec.Frames | Where-Object { $_.PixelWidth -eq 32 } | Select-Object -First 1
 } catch {}
 
 # Seletor em pílula
@@ -322,16 +332,42 @@ $sub = New-Object Windows.Controls.TextBlock; $sub.Style = $subStyle; $sub.Text 
 # Predefinição
 $sP = Add-Section 'Predefinição'
 $sP.Card.Padding = '14,12'
-$presetSeg = New-Seg @() { param($i, $prev) Apply-Preset $i }
-$psv = New-Object Windows.Controls.ScrollViewer; $psv.HorizontalScrollBarVisibility = 'Hidden'; $psv.VerticalScrollBarVisibility = 'Disabled'; $psv.Content = $presetSeg.Root; $psv.Focusable = $false
-$psv.Add_PreviewMouseWheel({ param($s, $e) $s.ScrollToHorizontalOffset($s.HorizontalOffset - $e.Delta / 3); $e.Handled = $true })
-[void]$sP.Rows.Children.Add($psv)
-$pBar = New-Object Windows.Controls.DockPanel; $pBar.Margin = '0,10,0,0'
+# Cartões: ícone, nome e resumo; o último salva a escolha atual
+$presetWrap = New-Object Windows.Controls.WrapPanel; $presetWrap.Margin = '0,0,-8,0'
+[void]$sP.Rows.Children.Add($presetWrap)
+$script:presetCards = New-Object Collections.ArrayList; $script:presetSel = -1
+$accC = Col $T.Acc; $accTint = [Windows.Media.Color]::FromArgb(0x26, $accC.R, $accC.G, $accC.B)
+function New-Card($glyph, $title, $desc, [scriptblock]$click) {
+  $bd = New-Object Windows.Controls.Border; $bd.Width = 112; $bd.Margin = '0,0,8,8'; $bd.CornerRadius = 8; $bd.BorderThickness = 1
+  $bd.BorderBrush = Br $T.Line; $bd.Background = Br $T.Seg; $bd.Padding = '12,10'; $bd.Cursor = 'Hand'
+  $sp = New-Object Windows.Controls.StackPanel
+  $gi = New-Object Windows.Controls.TextBlock; $gi.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $gi.FontSize = 18; $gi.Text = $glyph; $gi.Foreground = Br $T.Acc
+  $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = $title; $t1.FontWeight = 'SemiBold'; $t1.FontSize = 13; $t1.Margin = '0,8,0,0'; $t1.TextTrimming = 'CharacterEllipsis'
+  $t2 = New-Object Windows.Controls.TextBlock; $t2.Style = $subStyle; $t2.FontSize = 11; $t2.Text = $desc; $t2.TextWrapping = 'NoWrap'; $t2.TextTrimming = 'CharacterEllipsis'
+  [void]$sp.Children.Add($gi); [void]$sp.Children.Add($t1); [void]$sp.Children.Add($t2); $bd.Child = $sp
+  $bd.Tag = @{ Sel = $false; Click = $click }
+  $bd.Add_MouseEnter({ param($x) if (-not $x.Tag.Sel) { CAnim $x.Background $T.Hover 160 } })
+  $bd.Add_MouseLeave({ param($x) if (-not $x.Tag.Sel) { CAnim $x.Background $T.Seg 260 } })
+  $bd.Add_MouseLeftButtonUp({ param($x) & $x.Tag.Click $x })
+  $bd
+}
+function Get-PresetSummary($p) {
+  $a = @("$($p.ram) GB", $(if ($p.net) { 'internet' } else { 'offline' }))
+  ($a -join ' · ')
+}
+function Select-Preset([int]$i) {
+  $script:presetSel = $i
+  for ($k = 0; $k -lt $script:presetCards.Count; $k++) {
+    $cd = $script:presetCards[$k]; $on = ($k -eq $i); $cd.Tag.Sel = $on
+    CAnim $cd.Background $(if ($on) { $accTint } else { Col $T.Seg }) 220
+    CAnim $cd.BorderBrush $(if ($on) { $T.Acc } else { $T.Line }) 220
+  }
+}
+$pBar = New-Object Windows.Controls.DockPanel; $pBar.Margin = '0,2,0,0'
 $pState = New-Object Windows.Controls.TextBlock; $pState.Style = $subStyle; $pState.VerticalAlignment = 'Center'
-$bDel = New-Object Windows.Controls.Button; $bDel.Content = 'Excluir'; $bDel.Margin = '6,0,0,0'; $bDel.Visibility = 'Collapsed'
-$bSave = New-Object Windows.Controls.Button; $bSave.Content = 'Salvar como...'
-[Windows.Controls.DockPanel]::SetDock($bDel, 'Right'); [Windows.Controls.DockPanel]::SetDock($bSave, 'Right')
-[void]$pBar.Children.Add($bDel); [void]$pBar.Children.Add($bSave); [void]$pBar.Children.Add($pState)
+$bDel = New-Object Windows.Controls.Button; $bDel.Content = 'Excluir esta'; $bDel.Visibility = 'Collapsed'; $bDel.Padding = '10,3'; $bDel.FontSize = 12
+[Windows.Controls.DockPanel]::SetDock($bDel, 'Right')
+[void]$pBar.Children.Add($bDel); [void]$pBar.Children.Add($pState)
 [void]$sP.Rows.Children.Add($pBar)
 $savePanel = New-Panel; $savePanel.Margin = '0,10,0,0'
 $sv2 = New-Object Windows.Controls.DockPanel
@@ -382,12 +418,23 @@ $sIcons = New-Sw; [void](Add-Row $sA 'Ícones na Área de Trabalho' $null $sIcon
 
 # Apps
 $sAp = Add-Section 'Apps'
+$rowOf = @{}
+# Busca
+$srchG = New-Object Windows.Controls.Grid; $srchG.Margin = '10,10,10,6'
+$tbFind = New-Object Windows.Controls.TextBox; $tbFind.Padding = '20,0,0,0'
+$fGl = New-Object Windows.Controls.TextBlock; $fGl.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $fGl.Text = [char]0xE721; $fGl.FontSize = 12; $fGl.Foreground = Br $T.Sub; $fGl.Margin = '10,0,0,0'; $fGl.VerticalAlignment = 'Center'; $fGl.IsHitTestVisible = $false
+$fPh = New-Object Windows.Controls.TextBlock; $fPh.Text = 'Buscar app'; $fPh.FontSize = 13; $fPh.Foreground = Br $T.Sub; $fPh.Margin = '30,0,0,0'; $fPh.VerticalAlignment = 'Center'; $fPh.IsHitTestVisible = $false
+[void]$srchG.Children.Add($tbFind); [void]$srchG.Children.Add($fGl); [void]$srchG.Children.Add($fPh)
+[void]$sAp.Rows.Children.Add($srchG)
+$findEmpty = New-Object Windows.Controls.TextBlock; $findEmpty.Style = $subStyle; $findEmpty.Margin = '10,6,10,8'; $findEmpty.Visibility = 'Collapsed'
+[void]$sAp.Rows.Children.Add($findEmpty)
 $appNote = New-Panel
 $nt = New-Object Windows.Controls.TextBlock; $nt.Style = $subStyle; $nt.Margin = '10,10'; $nt.Text = 'Ligue a Internet para escolher apps.'
 [void]$appNote.Children.Add($nt); [void]$sAp.Rows.Children.Add($appNote)
 $appPanel = New-Panel; [void]$sAp.Rows.Children.Add($appPanel)
 $buscaSeg = New-Seg @('Google', 'DuckDuckGo') { param($i, $prev) Update-Ui }
-[void](Add-Row $sAp 'Buscador dos navegadores' 'Firefox e Chrome abrem direto nele, sem telas de boas-vindas' $buscaSeg.Root $appPanel)
+$bRow = Add-Row $sAp 'Buscador dos navegadores' 'Firefox e Chrome abrem direto nele, sem telas de boas-vindas' $buscaSeg.Root $appPanel
+$buscaRow = $bRow.Parent.Parent.Parent
 $appSw = @{}; $pinCb = @{}
 foreach ($a in $catalog) {
   $p = New-Object Windows.Controls.StackPanel; $p.Orientation = 'Horizontal'
@@ -395,9 +442,170 @@ foreach ($a in $catalog) {
   if ($a.n -eq 'Node.js') { $pin.Visibility = 'Hidden' }
   $s = New-Sw
   [void]$p.Children.Add($pin); [void]$p.Children.Add($s)
-  [void](Add-Row $sAp $a.n $a.d $p $appPanel)
-  $appSw[$a.n] = $s; $pinCb[$a.n] = $pin
+  $rd = Add-Row $sAp $a.n $a.d $p $appPanel
+  $appSw[$a.n] = $s; $pinCb[$a.n] = $pin; $rowOf[$a.n] = $rd.Parent.Parent.Parent
 }
+
+# Apps do seu PC (começa vazio; o usuário adiciona ou procura)
+$pcFile = "$dataDir\apps-pc.json"
+$script:pcApps = New-Object Collections.ArrayList
+try { foreach ($x in @(Get-Content $pcFile -Raw -Encoding utf8 -ErrorAction Stop | ConvertFrom-Json)) { if ($x.n) { [void]$script:pcApps.Add(@{ n = $x.n; id = $x.id; pasta = $x.pasta; exe = $x.exe; arquivo = $x.arquivo }) } } } catch {}
+$pcSw = @{}; $pcPin = @{}
+$pcSep = New-Object Windows.Controls.Border; $pcSep.Height = 1; $pcSep.Background = Br $T.Line; $pcSep.Margin = '10,4'
+[void]$sAp.Rows.Children.Add($pcSep)
+$pcHead = New-Object Windows.Controls.Border; $pcHead.CornerRadius = 6; $pcHead.Padding = '10,10'; $pcHead.Background = Br '#00000000'; $pcHead.Cursor = 'Hand'
+$pcHead.Add_MouseEnter({ param($x) CAnim $x.Background $T.Hover 160 }); $pcHead.Add_MouseLeave({ param($x) CAnim $x.Background '#00000000' 260 })
+$phD = New-Object Windows.Controls.DockPanel
+$chev = New-Object Windows.Controls.TextBlock; $chev.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $chev.Text = [char]0xE70D; $chev.FontSize = 12; $chev.VerticalAlignment = 'Center'
+$chev.RenderTransformOrigin = '0.5,0.5'; $chevRot = New-Object Windows.Media.RotateTransform; $chev.RenderTransform = $chevRot
+[Windows.Controls.DockPanel]::SetDock($chev, 'Right'); [void]$phD.Children.Add($chev)
+$phSp = New-Object Windows.Controls.StackPanel
+$phT = New-Object Windows.Controls.TextBlock; $phT.Text = 'Apps do seu PC'; $phT.FontWeight = 'SemiBold'
+$pcCount = New-Object Windows.Controls.TextBlock; $pcCount.Style = $subStyle
+[void]$phSp.Children.Add($phT); [void]$phSp.Children.Add($pcCount); [void]$phD.Children.Add($phSp); $pcHead.Child = $phD
+[void]$sAp.Rows.Children.Add($pcHead)
+$pcBody = New-Panel; [void]$sAp.Rows.Children.Add($pcBody)
+$pcBtns = New-Object Windows.Controls.WrapPanel; $pcBtns.Margin = '10,2,10,6'
+$bAddPc = New-Object Windows.Controls.Button; $bAddPc.Content = 'Adicionar app...'; $bAddPc.Margin = '0,0,6,4'
+$bScan = New-Object Windows.Controls.Button; $bScan.Content = 'Procurar apps relevantes'; $bScan.Margin = '0,0,6,4'
+[void]$pcBtns.Children.Add($bAddPc); [void]$pcBtns.Children.Add($bScan); [void]$pcBody.Children.Add($pcBtns)
+$pcStatus = New-Object Windows.Controls.TextBlock; $pcStatus.Style = $subStyle; $pcStatus.Margin = '10,0,10,6'
+$pcStatus.Text = 'Escolha um programa ou instalador do seu PC, ou deixe o launcher achar os mais relevantes. Quando dá, o app é baixado de novo lá dentro; se não der, usa a pasta dele do seu PC, só leitura.'
+[void]$pcBody.Children.Add($pcStatus)
+$pcList = New-Object Windows.Controls.StackPanel; [void]$pcBody.Children.Add($pcList)
+$script:pcOpen = $false
+$pcHead.Add_MouseLeftButtonUp({ Set-PcOpen (-not $script:pcOpen) })
+function Set-PcOpen([bool]$open) {
+  $script:pcOpen = $open; Set-Shown $pcBody $open (-not $script:ready)
+  $a = New-Object Windows.Media.Animation.DoubleAnimation; $a.To = $(if ($open) { 180 } else { 0 }); $a.Duration = [TimeSpan]::FromMilliseconds(260); $a.EasingFunction = $ez
+  $chevRot.BeginAnimation([Windows.Media.RotateTransform]::AngleProperty, $a)
+}
+function Get-PcDesc($a) {
+  if ($a.arquivo) { 'Abre o instalador lá dentro' }
+  elseif ($a.id -and $a.pasta) { 'Baixa de novo lá dentro; se falhar, usa a pasta do seu PC' }
+  elseif ($a.id) { 'Baixa de novo lá dentro (precisa de internet)' }
+  else { 'Usa a pasta do seu PC, só leitura' }
+}
+function Save-PcApps { ConvertTo-Json -InputObject @($script:pcApps) -Depth 3 | Set-Content $pcFile -Encoding utf8 }
+function Render-PcApps {
+  $keep = @{}; foreach ($k in $pcSw.Keys) { $keep[$k] = @([bool]$pcSw[$k].IsChecked, [bool]$pcPin[$k].IsChecked) }
+  foreach ($k in @($rowOf.Keys)) { if ($k -like 'pc:*') { $rowOf.Remove($k) } }
+  $pcList.Children.Clear(); $pcSw.Clear(); $pcPin.Clear()
+  foreach ($a in $script:pcApps) {
+    $p = New-Object Windows.Controls.StackPanel; $p.Orientation = 'Horizontal'
+    $pin = New-Object Windows.Controls.CheckBox; $pin.Content = 'Fixar na barra'; $pin.Margin = '0,0,14,0'; $pin.VerticalAlignment = 'Center'
+    $s = New-Sw
+    $rm = New-Object Windows.Controls.Button; $rm.Content = [char]0xE711; $rm.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $rm.FontSize = 10; $rm.Padding = '7,5'; $rm.Margin = '10,0,0,0'
+    $rm.Background = Br '#00000000'; $rm.BorderBrush = Br '#00000000'; $rm.ToolTip = 'Tirar da lista'; $rm.Tag = $a.n
+    $rm.Add_Click({ param($x) $n = $x.Tag; $script:pcApps.Remove(($script:pcApps | Where-Object { $_.n -eq $n } | Select-Object -First 1)); Save-PcApps; Render-PcApps; Update-Ui })
+    [void]$p.Children.Add($pin); [void]$p.Children.Add($s); [void]$p.Children.Add($rm)
+    $rd = Add-Row $sAp $a.n (Get-PcDesc $a) $p $pcList
+    $rowOf["pc:$($a.n)"] = $rd.Parent.Parent.Parent
+    if ($keep[$a.n]) { $s.IsChecked = $keep[$a.n][0]; $pin.IsChecked = $keep[$a.n][1] }
+    $s.Add_Click({ Update-Ui }); $pin.Add_Click({ Update-Ui })
+    $pcSw[$a.n] = $s; $pcPin[$a.n] = $pin
+  }
+  $n = $script:pcApps.Count
+  $pcCount.Text = $(if ($n) { "$n $(if ($n -eq 1) { 'app' } else { 'apps' }) na lista" } else { 'Nenhum ainda. Abra para adicionar ou procurar.' })
+  Apply-Find
+}
+function Add-PcApp($a) {
+  if ($script:pcApps | Where-Object { $_.n -eq $a.n -or ($a.id -and $_.id -eq $a.id) }) { return $false }
+  [void]$script:pcApps.Add($a); $true
+}
+
+# Procura em segundo plano: winget (para baixar de novo) + registro do Windows (pasta e executável)
+$scanScript = {
+  [Console]::OutputEncoding = [Text.Encoding]::UTF8
+  $reg = foreach ($r in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*') {
+    Get-ItemProperty $r -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -and -not $_.SystemComponent }
+  }
+  function Find-Exe($e) {
+    $exe = $null; $dir = $null
+    if ($e.DisplayIcon) { $ic = ($e.DisplayIcon -replace ',\s*-?\d+$', '').Trim('"', ' '); if ($ic -match '\.exe$' -and (Test-Path $ic)) { $exe = $ic } }
+    if ($e.InstallLocation -and (Test-Path $e.InstallLocation.Trim('"'))) { $dir = $e.InstallLocation.Trim('"').TrimEnd('\') }
+    if (-not $dir -and $exe) { $dir = Split-Path $exe }
+    if ($dir -and $exe -and -not $exe.StartsWith($dir, 'OrdinalIgnoreCase')) { $exe = $null }
+    if ($dir -and -not $exe) { $exe = (Get-ChildItem $dir -Filter *.exe -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch 'unins|setup|update|crash|helper' } | Sort-Object Length -Descending | Select-Object -First 1).FullName }
+    if ($dir -and $exe) { @{ pasta = $dir; exe = $exe.Substring($dir.Length).TrimStart('\') } }
+  }
+  $lines = @(winget list --source winget --accept-source-agreements --disable-interactivity 2>$null)
+  $di = -1; for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^-{10,}') { $di = $i; break } }
+  $out = @()
+  if ($di -gt 0) {
+    $h = $lines[$di - 1]; $cols = @([regex]::Matches($h, '\S+') | ForEach-Object { $_.Index })
+    for ($i = $di + 1; $i -lt $lines.Count; $i++) {
+      $l = $lines[$i]; if ($l.Length -le $cols[2]) { continue }
+      $name = $l.Substring(0, $cols[1]).Trim(); $id = $l.Substring($cols[1], $cols[2] - $cols[1]).Trim()
+      if (-not $id -or $id -match '\s') { continue }
+      $e = $reg | Where-Object { $_.DisplayName -eq $name } | Select-Object -First 1
+      if (-not $e) { $e = $reg | Where-Object { $_.DisplayName -like "$name*" } | Select-Object -First 1 }
+      $f = if ($e) { Find-Exe $e }
+      $nm = $name -replace '\s+v?\d+(\.\d+)+.*$', ''
+      do { $old = $nm; $nm = $nm -replace '\s+(version|x64|x86|\(x64\)|\(x86\)|\(64-bit\)|64-bit)$', '' } while ($nm -ne $old)
+      $out += @{ n = $nm; id = $id; pasta = $f.pasta; exe = $f.exe }
+    }
+  }
+  $out
+}
+$skipId = '^(Microsoft\.(VCRedist|VCLibs|DotNet|WindowsAppRuntime|UI\.Xaml|AppInstaller|Edge|EdgeWebView|WebView2|WindowsTerminal|Teams|OneDrive|Office)|Intel\.|NVIDIA\.|AMD\.|Realtek\.|EPSON\.|HP\.|Canon\.|Logitech\.|Mozilla\.Firefox|Google\.Chrome|7zip\.|RARLab\.|VideoLAN\.|Notepad\+\+\.|Python\.|Git\.Git$|OpenJS\.|Obsidian\.|Discord\.)'
+$skipName = 'Runtime|Redistributable|Driver|Updater|SDK|Services|Event Manager|Helper|Bootstrapper|Language Pack|Tools for|Visual C\+\+'
+$script:scanAll = $null
+$scanTimer = New-Object Windows.Threading.DispatcherTimer; $scanTimer.Interval = [TimeSpan]::FromMilliseconds(300)
+function Start-Scan([bool]$addRelevant) {
+  if ($script:scanPs) { return }
+  $script:scanAdd = $addRelevant
+  if ($addRelevant) { $bScan.IsEnabled = $false; $bScan.Content = 'Procurando...'; $pcStatus.Text = 'Procurando os apps instalados no seu PC...' }
+  $script:scanPs = [PowerShell]::Create().AddScript($scanScript); $script:scanH = $script:scanPs.BeginInvoke(); $scanTimer.Start()
+}
+function Finish-Scan {
+  try { $script:scanAll = @($script:scanPs.EndInvoke($script:scanH)) } catch { $script:scanAll = @() }
+  $script:scanPs.Dispose(); $script:scanPs = $null
+  # Apps adicionados à mão ganham o id do winget quando a pasta bate
+  foreach ($a in $script:pcApps) { if (-not $a.id -and $a.pasta) { $m = $script:scanAll | Where-Object { $_.pasta -and $_.pasta -eq $a.pasta } | Select-Object -First 1; if ($m) { $a.id = $m.id } } }
+  if ($script:scanAdd) {
+    $rel = @($script:scanAll | Where-Object { $_.id -notmatch $skipId -and $_.n -notmatch $skipName } | Sort-Object { $_.n } -Unique | Select-Object -First 20)
+    $added = 0; foreach ($r in $rel) { if (Add-PcApp $r) { $added++ } }
+    $bScan.IsEnabled = $true; $bScan.Content = 'Procurar apps relevantes'
+    $pcStatus.Text = $(if ($added) { "$added $(if ($added -eq 1) { 'app encontrado' } else { 'apps encontrados' }). Ligue os que quiser levar para o Sandbox." } elseif ($script:scanAll.Count) { 'Nenhum app novo encontrado.' } else { 'Não consegui listar os apps (o winget não respondeu). Use "Adicionar app...".' })
+    if ($added) { Show-Toast "$added apps encontrados" }
+  }
+  Save-PcApps; Render-PcApps; Update-Ui
+}
+$scanTimer.Add_Tick({ if ($script:scanH.IsCompleted) { $scanTimer.Stop(); Finish-Scan } })
+$bScan.Add_Click({ Start-Scan $true })
+function Add-PcFile($f) {
+  if (-not (Test-Path $f)) { Show-Toast "Arquivo não encontrado" ([char]0xE783) '#C42B1C'; return }
+  $vi = [Diagnostics.FileVersionInfo]::GetVersionInfo($f)
+  $nm = @($vi.ProductName, $vi.FileDescription, [IO.Path]::GetFileNameWithoutExtension($f)) | Where-Object { $_ -and $_.Trim() } | Select-Object -First 1
+  $nm = ($nm.Trim() -replace '\s+(Setup|Installer|Instalador)$', '')
+  if ($f -match '\.msi$' -or (Split-Path $f -Leaf) -match 'setup|install|instal') { $a = @{ n = $nm; arquivo = $f } }
+  else { $a = @{ n = $nm; pasta = (Split-Path $f); exe = (Split-Path $f -Leaf) } }
+  if (-not (Add-PcApp $a)) { Show-Toast "$nm já está na lista" ([char]0xE946) $T.Sub; return }
+  Save-PcApps; Render-PcApps; $pcSw[$nm].IsChecked = $true; Update-Ui; Show-Toast "$nm adicionado"
+  if ($a.pasta) { Start-Scan $false }
+}
+$bAddPc.Add_Click({
+  $d = New-Object Microsoft.Win32.OpenFileDialog; $d.Title = 'Escolha o programa (.exe) ou o instalador (.exe, .msi)'; $d.Filter = 'Programas e instaladores|*.exe;*.msi'
+  if ($d.ShowDialog()) { Add-PcFile $d.FileName }
+})
+
+# Filtro da busca
+function Apply-Find {
+  $q = $tbFind.Text.Trim(); $fPh.Visibility = $(if ($q) { 'Collapsed' } else { 'Visible' })
+  $hits = 0; $pcHits = 0
+  foreach ($k in @($rowOf.Keys)) {
+    $show = (-not $q) -or (($k -replace '^pc:', '') -like "*$q*")
+    $rowOf[$k].Visibility = $(if ($show) { 'Visible' } else { 'Collapsed' })
+    if ($show) { $hits++; if ($k -like 'pc:*') { $pcHits++ } }
+  }
+  foreach ($pnl in $appPanel, $pcList) { foreach ($ch in $pnl.Children) { if ($ch.Height -eq 1) { $ch.Visibility = $(if ($q) { 'Collapsed' } else { 'Visible' }) } } }
+  $buscaRow.Visibility = $(if ($q) { 'Collapsed' } else { 'Visible' })
+  if ($q -and $pcHits -and -not $script:pcOpen) { Set-PcOpen $true }
+  $findEmpty.Text = "Nenhum app com `"$q`"."; $findEmpty.Visibility = $(if ($q -and -not $hits) { 'Visible' } else { 'Collapsed' })
+}
+$tbFind.Add_TextChanged({ Apply-Find })
+$tbFind.Add_KeyDown({ param($s, $e) if ($e.Key -eq 'Escape') { $tbFind.Text = '' } })
 
 # Limpeza
 $sLim = Add-Section 'Limpeza da Microsoft'
@@ -423,7 +631,8 @@ function Get-State {
     wall = [int]$wallSeg.Index; wallFile = $script:wallFile; icones = [bool]$sIcons.IsChecked
     busca = @('Google', 'DuckDuckGo')[[math]::Max(0, $buscaSeg.Index)]
     apps = @($catalog | Where-Object { $appSw[$_.n].IsChecked } | ForEach-Object { $_.n })
-    fixar = @($catalog | Where-Object { $pinCb[$_.n].IsChecked } | ForEach-Object { $_.n })
+    fixar = @(@($catalog | Where-Object { $pinCb[$_.n].IsChecked } | ForEach-Object { $_.n }) + @($pcPin.Keys | Where-Object { $pcPin[$_].IsChecked }))
+    appsPc = @($pcSw.Keys | Where-Object { $pcSw[$_].IsChecked })
     semEdge = [bool]$sEdge.IsChecked; barraLimpa = [bool]$sBar.IsChecked; semDicas = [bool]$sTips.IsChecked; semDefender = [bool]$sDef.IsChecked
   }
 }
@@ -437,6 +646,7 @@ function Set-State($s) {
   $sIcons.IsChecked = [bool]$s.icones
   Select-Seg $buscaSeg $(if ($s.busca -eq 'DuckDuckGo') { 1 } else { 0 }) $true
   foreach ($a in $catalog) { $appSw[$a.n].IsChecked = (@($s.apps) -contains $a.n); $pinCb[$a.n].IsChecked = (@($s.fixar) -contains $a.n) }
+  foreach ($k in @($pcSw.Keys)) { $pcSw[$k].IsChecked = (@($s.appsPc) -contains $k); $pcPin[$k].IsChecked = (@($s.fixar) -contains $k) }
   $sEdge.IsChecked = [bool]$s.semEdge; $sBar.IsChecked = [bool]$s.barraLimpa; $sTips.IsChecked = [bool]$s.semDicas; $sDef.IsChecked = [bool]$s.semDefender
   $script:loading = $false
   Update-Ui
@@ -450,10 +660,21 @@ $builtin = [ordered]@{
 function Read-Json($f) { try { if (Test-Path $f) { Get-Content $f -Raw -Encoding utf8 | ConvertFrom-Json } } catch { $null } }
 function Get-UserPresets { $j = Read-Json $presetsF; $h = [ordered]@{}; if ($j) { $j.PSObject.Properties | ForEach-Object { $h[$_.Name] = $_.Value } }; $h }
 $script:presetNames = @()
+$presetGlyph = @{ 'Completo' = [char]0xE7F4; 'Navegar' = [char]0xE774; 'Isolado' = [char]0xE72E }
 function Fill-Presets {
-  Clear-Seg $presetSeg
-  $script:presetNames = @($builtin.Keys) + @((Get-UserPresets).Keys)
-  foreach ($n in $script:presetNames) { Add-SegItem $presetSeg $n }
+  $presetWrap.Children.Clear(); $script:presetCards.Clear(); $script:presetSel = -1
+  $u = Get-UserPresets
+  $script:presetNames = @($builtin.Keys) + @($u.Keys)
+  foreach ($n in $script:presetNames) {
+    $p = if ($builtin.Contains($n)) { $builtin[$n] } else { $u[$n] }
+    $g = if ($presetGlyph[$n]) { $presetGlyph[$n] } else { [char]0xE734 }
+    $cd = New-Card $g $n (Get-PresetSummary $p) { param($x) $i = $script:presetCards.IndexOf($x); Select-Preset $i; Apply-Preset $i }
+    [void]$script:presetCards.Add($cd); [void]$presetWrap.Children.Add($cd)
+  }
+  $script:saveCard = New-Card ([char]0xE710) 'Salvar atual' 'esta escolha' { param($x) Open-Save }
+  $script:saveCard.Background = Br '#00000000'; $script:saveCard.Tag.Sel = $true
+  $script:saveCard.Add_MouseEnter({ param($x) CAnim $x.Background $T.Hover 160 }); $script:saveCard.Add_MouseLeave({ param($x) CAnim $x.Background '#00000000' 260 })
+  [void]$presetWrap.Children.Add($script:saveCard)
 }
 function Set-PresetLabel([int]$i) {
   $script:presetIdx = $i
@@ -478,6 +699,9 @@ function Update-Ui {
     if (-not $net) { $appSw[$a.n].IsChecked = $false }
     $pinCb[$a.n].IsEnabled = [bool]$appSw[$a.n].IsChecked
   }
+  foreach ($k in @($pcSw.Keys)) { $pcPin[$k].IsEnabled = [bool]$pcSw[$k].IsChecked }
+  $on = @($pcSw.Keys | Where-Object { $pcSw[$_].IsChecked }).Count
+  if ($script:pcApps.Count) { $pcCount.Text = "$($script:pcApps.Count) na lista" + $(if ($on) { " · $on $(if ($on -eq 1) { 'vai' } else { 'vão' }) para o Sandbox" } else { '' }) }
   if ($script:netShown -ne $net) { Set-Shown $appPanel $net (-not $script:ready); Set-Shown $appNote (-not $net) (-not $script:ready); $script:netShown = $net }
   $sh = [bool]$sShare.IsChecked
   if ($script:shareShown -ne $sh) { Set-Shown $shareSub $sh (-not $script:ready); $script:shareShown = $sh }
@@ -509,9 +733,10 @@ function Update-Ui {
   $parts = @("$($s.ram) GB", $(if ($s.net) { 'internet' } else { 'sem internet' }))
   if ($s.share) { $parts += $(if ($s.ro) { 'pasta só leitura' } else { 'pasta compartilhada' }) } else { $parts += 'sem pasta' }
   if ($s.clip) { $parts += 'copiar e colar' }
-  if ($s.apps.Count) { $parts += ($s.apps -join ', ') }
+  $allApps = @($s.apps) + @($s.appsPc)
+  if ($allApps.Count) { $parts += ($allApps -join ', ') }
   $c.Resumo.Text = 'Vai abrir com: ' + ($parts -join ' · ')
-  if (-not $script:applying -and $presetSeg.Index -ge 0) { Select-Seg $presetSeg -1 $true; Set-PresetLabel -1 }
+  if (-not $script:applying -and $script:presetSel -ge 0) { Select-Preset -1; Set-PresetLabel -1 }
 }
 
 $all = @($sNet, $sGpu, $sClip, $sShare, $sRO, $sIcons, $sEdge, $sBar, $sTips, $sDef) + @($appSw.Values) + @($pinCb.Values)
@@ -520,7 +745,7 @@ $sl.Add_ValueChanged({ Update-Ui })
 
 # Salvar inline
 function Close-Save { Set-Shown $savePanel $false; $saveErr.Visibility = 'Collapsed' }
-$bSave.Add_Click({ $tbName.Text = ''; $saveErr.Visibility = 'Collapsed'; Set-Shown $savePanel $true; $tbName.Focus() | Out-Null })
+function Open-Save { $tbName.Text = ''; $saveErr.Visibility = 'Collapsed'; Set-Shown $savePanel $true; $tbName.Focus() | Out-Null }
 $bCancel.Add_Click({ Close-Save })
 $doSave = {
   $n = $tbName.Text.Trim()
@@ -529,7 +754,7 @@ $doSave = {
   $u = Get-UserPresets; $u[$n] = Get-State
   $u | ConvertTo-Json -Depth 5 | Set-Content $presetsF -Encoding utf8
   Fill-Presets; $w.UpdateLayout()
-  $i = [array]::IndexOf($script:presetNames, $n); Select-Seg $presetSeg $i $false; Set-PresetLabel $i
+  $i = [array]::IndexOf($script:presetNames, $n); Select-Preset $i; Set-PresetLabel $i
   Close-Save; Show-Toast "Predefinição `"$n`" salva"
 }
 $bOk.Add_Click($doSave)
@@ -610,13 +835,21 @@ $c.BGo.Add_Click({
   Remove-Item $run, $statusD -Recurse -Force -ErrorAction SilentlyContinue
   New-Item -ItemType Directory -Force $run, $statusD | Out-Null
   Copy-Item "$cfgDir\preparar.ps1" $run
-  $wantWall = $false
+  $wantWall = $false; $maps = ''
   if ($s.wall -eq 0) { Copy-Item "$env:APPDATA\Microsoft\Windows\Themes\TranscodedWallpaper" "$run\wallpaper.jpg" -ErrorAction SilentlyContinue; $wantWall = $true }
   elseif ($s.wall -eq 2 -and $s.wallFile -and (Test-Path $s.wallFile)) { Copy-Item $s.wallFile "$run\wallpaper.jpg"; $wantWall = $true }
-  $opts = @{ wallpaper = $wantWall; icones = $s.icones; busca = $s.busca; apps = @($s.apps); fixar = @($s.fixar); share = $s.share
+  $pcSel = @($script:pcApps | Where-Object { @($s.appsPc) -contains $_.n })
+  $pcOpts = @(); $k = 0
+  foreach ($a in $pcSel) {
+    $k++; $o = @{ n = $a.n; id = $a.id }
+    if ($a.pasta -and (Test-Path $a.pasta)) { $o.pasta = "C:\PcApps\$k"; $o.exe = $a.exe; $maps += "<MappedFolder><HostFolder>$([Security.SecurityElement]::Escape($a.pasta))</HostFolder><SandboxFolder>C:\PcApps\$k</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>" }
+    elseif ($a.arquivo -and (Test-Path $a.arquivo)) { $o.arquivo = "C:\PcApps\$k\$(Split-Path $a.arquivo -Leaf)"; $maps += "<MappedFolder><HostFolder>$([Security.SecurityElement]::Escape((Split-Path $a.arquivo)))</HostFolder><SandboxFolder>C:\PcApps\$k</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>" }
+    $pcOpts += $o
+  }
+  $opts = @{ wallpaper = $wantWall; icones = $s.icones; busca = $s.busca; apps = @($s.apps); fixar = @($s.fixar); share = $s.share; appsPc = $pcOpts
              semEdge = $s.semEdge; barraLimpa = $s.barraLimpa; semDicas = $s.semDicas; semDefender = $s.semDefender }
   $opts | ConvertTo-Json -Depth 4 | Set-Content "$run\opcoes.json" -Encoding utf8
-  $maps = "<MappedFolder><HostFolder>$run</HostFolder><SandboxFolder>C:\Config</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>"
+  $maps += "<MappedFolder><HostFolder>$run</HostFolder><SandboxFolder>C:\Config</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>"
   $maps += "<MappedFolder><HostFolder>$statusD</HostFolder><SandboxFolder>C:\Status</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>"
   if ($s.share) {
     New-Item -ItemType Directory -Force $shareDir | Out-Null
@@ -668,17 +901,18 @@ $w.Add_Loaded({
   }
   $sh = New-Object Windows.Media.Animation.DoubleAnimation(-70, 600, [TimeSpan]::FromMilliseconds(1600)); $sh.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever
   $c.Shine.BeginAnimation([Windows.Media.TranslateTransform]::XProperty, $sh)
-  foreach ($sg in $presetSeg, $wallSeg, $buscaSeg) { Select-Seg $sg $sg.Index $false }
+  foreach ($sg in $wallSeg, $buscaSeg) { Select-Seg $sg $sg.Index $false }
   $script:ready = $true
   $timer.Start()
 })
 
 # Início: última escolha
 Fill-Presets
+Render-PcApps; Set-PcOpen $false
 $last = Read-Json $lastF
 $script:applying = $true
 if ($last) { Set-State $last; $script:applying = $false; Set-PresetLabel -1 }
-else { Set-State $builtin['Completo']; $script:applying = $false; $presetSeg.Index = 0; Select-Seg $presetSeg 0 $false; Set-PresetLabel 0 }
+else { Set-State $builtin['Completo']; $script:applying = $false; Select-Preset 0; Set-PresetLabel 0 }
 Set-Shown $savePanel $false $true
 if ($env:SANDBOX_UI_TEST) { . $env:SANDBOX_UI_TEST; return }
 [void]$w.ShowDialog()
