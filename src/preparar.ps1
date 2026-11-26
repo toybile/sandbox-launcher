@@ -1,0 +1,222 @@
+﻿$ErrorActionPreference = 'Continue'
+$ProgressPreference = 'SilentlyContinue'
+[Net.ServicePointManager]::SecurityProtocol = 'Tls12'
+$cfg = 'C:\Config'
+$o = Get-Content "$cfg\opcoes.json" -Raw | ConvertFrom-Json
+$log = "$env:USERPROFILE\preparacao.log"
+Start-Transcript $log | Out-Null
+
+function St($pct, $txt) {
+  "$pct|$txt" | Set-Content 'C:\Status\status.txt' -ErrorAction SilentlyContinue
+  "[$pct%] $txt"
+}
+function Get-File($url, $name) {
+  $p = "$env:TEMP\$name"
+  Invoke-WebRequest $url -OutFile $p -UseBasicParsing -UserAgent 'Mozilla/5.0'
+  $p
+}
+function Gh($repo, $pattern) {
+  $r = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" -UserAgent 'sandbox'
+  ($r.assets | Where-Object name -match $pattern | Select-Object -First 1).browser_download_url
+}
+function Run-Wait($exe, $argList) {
+  $p = Start-Process $exe $argList -PassThru
+  if (-not $p.WaitForExit(240000)) { try { $p.Kill() } catch {}; throw 'tempo esgotado (4 min)' }
+}
+function Reg($path, $name, $val, $type = 'DWord') {
+  if (-not (Test-Path $path)) { New-Item $path -Force | Out-Null }
+  try { New-ItemProperty $path $name -Value $val -PropertyType $type -Force -ErrorAction Stop | Out-Null } catch { "Registro bloqueado: $name" }
+}
+
+$searchUrl = if ($o.busca -eq 'DuckDuckGo') { 'https://duckduckgo.com/' } else { 'https://www.google.com/' }
+$apps = @($o.apps)
+$total = [math]::Max(1, $apps.Count)
+$i = 0
+
+St 2 'Ajustando o Windows'
+if ($o.wallpaper -and (Test-Path "$cfg\wallpaper.jpg")) {
+  $wp = "$env:USERPROFILE\wallpaper.jpg"
+  Copy-Item "$cfg\wallpaper.jpg" $wp -Force
+  Add-Type 'using System.Runtime.InteropServices; public class W { [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int SystemParametersInfo(int a,int b,string c,int d); }'
+  Reg 'HKCU:\Control Panel\Desktop' WallpaperStyle '10' String
+  [W]::SystemParametersInfo(20, 0, $wp, 3) | Out-Null
+}
+$adv = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+if (-not $o.icones) { Reg $adv HideIcons 1 }
+if ($o.barraLimpa) {
+  Reg $adv ShowTaskViewButton 0
+  Reg $adv TaskbarDa 0
+  Reg $adv TaskbarMn 0
+  Reg 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Search' SearchboxTaskbarMode 0
+  Reg 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' AllowNewsAndInterests 0
+}
+if ($o.semDicas) {
+  $cdm = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+  foreach ($n in 'SubscribedContent-338388Enabled','SubscribedContent-338389Enabled','SubscribedContent-310093Enabled','SubscribedContent-353698Enabled','SystemPaneSuggestionsEnabled','SoftLandingEnabled','SilentInstalledAppsEnabled') { Reg $cdm $n 0 }
+  Reg $adv Start_IrisRecommendations 0
+  Reg $adv Start_TrackDocs 0
+  Reg 'HKCU:\Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement' ScoobeSystemSettingEnabled 0
+  Reg 'HKCU:\Software\Microsoft\Windows\CurrentVersion\PushNotifications' ToastEnabled 0
+}
+if ($o.semDefender) {
+  try { Set-MpPreference -DisableRealtimeMonitoring $true -DisableBehaviorMonitoring $true -DisableIOAVProtection $true -ErrorAction Stop } catch { "Defender: $_" }
+}
+
+$pins = @()
+foreach ($a in $apps) {
+  $i++
+  St ([int](5 + 85 * ($i - 1) / $total)) "Instalando $a ($i de $total)"
+  try {
+    switch ($a) {
+      'Firefox' {
+        $f = Get-File 'https://download.mozilla.org/?product=firefox-latest-ssl&os=win64&lang=pt-BR' 'ff.exe'
+        Run-Wait $f '/S'
+        $d = 'C:\Program Files\Mozilla Firefox\distribution'; New-Item $d -ItemType Directory -Force | Out-Null
+        $eng = if ($o.busca -eq 'DuckDuckGo') { 'DuckDuckGo' } else { 'Google' }
+        @{ policies = @{
+            DisableAppUpdate = $true; DontCheckDefaultBrowser = $true; DisableTelemetry = $true
+            DisableFirefoxStudies = $true; DisablePocket = $true; DisableProfileImport = $true
+            OverrideFirstRunPage = ''; OverridePostUpdatePage = ''; NoDefaultBookmarks = $true
+            UserMessaging = @{ ExtensionRecommendations = $false; FeatureRecommendations = $false; UrlbarInterventions = $false; SkipOnboarding = $true; MoreFromMozilla = $false }
+            FirefoxHome = @{ Search = $true; TopSites = $false; SponsoredTopSites = $false; Highlights = $false; Pocket = $false; SponsoredPocket = $false; Snippets = $false; Locked = $true }
+            Homepage = @{ URL = $searchUrl; StartPage = 'homepage'; Locked = $false }
+            SearchEngines = @{ Default = $eng }
+            Preferences = @{
+              'browser.aboutwelcome.enabled' = @{ Value = $false; Status = 'locked' }
+              'browser.startup.homepage_override.mstone' = @{ Value = 'ignore'; Status = 'locked' }
+              'datareporting.policy.dataSubmissionPolicyBypassNotification' = @{ Value = $true; Status = 'locked' }
+            }
+        } } | ConvertTo-Json -Depth 6 | Set-Content "$d\policies.json" -Encoding utf8
+      }
+      'Chrome' {
+        $f = Get-File 'https://dl.google.com/chrome/install/latest/chrome_installer.exe' 'chrome.exe'
+        Run-Wait $f '/silent /install'
+        $k = 'HKLM:\SOFTWARE\Policies\Google\Chrome'
+        Reg $k DefaultBrowserSettingEnabled 0; Reg $k PromotionalTabsEnabled 0; Reg $k BrowserSignin 0
+        Reg $k MetricsReportingEnabled 0; Reg $k PrivacySandboxPromptEnabled 0; Reg $k SyncDisabled 1
+        Reg $k RestoreOnStartup 4
+        Reg "$k\RestoreOnStartupURLs" '1' $searchUrl String
+        Reg $k HomepageLocation $searchUrl String
+        if ($o.busca -eq 'DuckDuckGo') {
+          Reg $k DefaultSearchProviderEnabled 1; Reg $k DefaultSearchProviderName 'DuckDuckGo' String
+          Reg $k DefaultSearchProviderSearchURL 'https://duckduckgo.com/?q={searchTerms}' String
+        }
+        $ud = "$env:LOCALAPPDATA\Google\Chrome\User Data"; New-Item $ud -ItemType Directory -Force | Out-Null
+        New-Item "$ud\First Run" -ItemType File -Force | Out-Null
+      }
+      '7-Zip' {
+        $h = (Invoke-WebRequest https://www.7-zip.org/download.html -UseBasicParsing).Content
+        $f = Get-File ('https://www.7-zip.org/' + ([regex]::Match($h, 'a/7z\d+-x64\.exe')).Value) '7z.exe'
+        Run-Wait $f '/S'
+      }
+      'VLC' {
+        $h = (Invoke-WebRequest https://download.videolan.org/pub/videolan/vlc/last/win64/ -UseBasicParsing).Content
+        $n = ([regex]::Match($h, 'vlc-[\d\.]+-win64\.msi')).Value
+        $f = Get-File "https://download.videolan.org/pub/videolan/vlc/last/win64/$n" 'vlc.msi'
+        Run-Wait msiexec "/i `"$f`" /qn"
+        $w = 0; while (-not (Test-Path 'C:\Program Files\VideoLAN\VLC\vlc.exe') -and $w -lt 90) { Start-Sleep 3; $w += 3 }
+        "VLC: arquivo $((Get-Item $f).Length) bytes, esperou $w s"
+        New-Item "$env:APPDATA\vlc" -ItemType Directory -Force | Out-Null
+        "[General]`nqt-privacy-ask=false" | Set-Content "$env:APPDATA\vlc\vlc-qt-interface.ini"
+        "[qt]`nqt-privacy-ask=0`nqt-updates-notif=0`n[core]`nmetadata-network-access=0" | Set-Content "$env:APPDATA\vlc\vlcrc"
+      }
+      'Notepad++' {
+        $f = Get-File (Gh 'notepad-plus-plus/notepad-plus-plus' 'Installer\.x64\.exe$') 'npp.exe'
+        Run-Wait $f '/S'
+      }
+      'WinRAR' {
+        $h = (Invoke-WebRequest https://www.rarlab.com/download.htm -UseBasicParsing).Content
+        $f = Get-File ('https://www.rarlab.com/rar/' + ([regex]::Match($h, 'winrar-x64-\d+\.exe')).Value) 'winrar.exe'
+        Run-Wait $f '/S'
+      }
+      'Sysinternals' {
+        $d = 'C:\Tools'; New-Item $d -ItemType Directory -Force | Out-Null
+        foreach ($t in 'procexp64.exe', 'Procmon64.exe', 'Autoruns64.exe', 'tcpview64.exe') { Invoke-WebRequest "https://live.sysinternals.com/$t" -OutFile "$d\$t" -UseBasicParsing }
+        foreach ($k in 'Process Explorer', 'Process Monitor', 'AutoRuns', 'TCPView') { Reg "HKCU:\Software\Sysinternals\$k" EulaAccepted 1 }
+        $s = New-Object -ComObject WScript.Shell
+        $sm = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Sysinternals"; New-Item $sm -ItemType Directory -Force | Out-Null
+        foreach ($t in @(@('Process Explorer','procexp64.exe'), @('Process Monitor','Procmon64.exe'), @('Autoruns','Autoruns64.exe'), @('TCPView','tcpview64.exe'))) {
+          $l = $s.CreateShortcut("$sm\$($t[0]).lnk"); $l.TargetPath = "$d\$($t[1])"; $l.Save()
+        }
+      }
+      'Python' {
+        $f = Get-File 'https://www.nuget.org/api/v2/package/python' 'python.zip'
+        Expand-Archive $f "$env:TEMP\pyzip" -Force
+        Copy-Item "$env:TEMP\pyzip\tools" 'C:\Python' -Recurse -Force
+        [Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path', 'User') + ';C:\Python;C:\Python\Scripts', 'User')
+        $l = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Python.lnk"); $l.TargetPath = 'C:\Python\python.exe'; $l.Save()
+        & 'C:\Python\python.exe' --version
+      }
+      'Git' {
+        $f = Get-File (Gh 'git-for-windows/git' '64-bit\.exe$') 'git.exe'
+        Run-Wait $f '/VERYSILENT /NORESTART /SUPPRESSMSGBOXES'
+      }
+      'Node.js' {
+        $v = ((Invoke-RestMethod https://nodejs.org/dist/index.json) | Where-Object lts | Select-Object -First 1).version
+        $f = Get-File "https://nodejs.org/dist/$v/node-$v-x64.msi" 'node.msi'
+        Run-Wait msiexec "/i `"$f`" /qn"
+      }
+      'Obsidian' {
+        $f = Get-File (Gh 'obsidianmd/obsidian-releases' '^Obsidian-[\d\.]+\.exe$') 'obsidian.exe'
+        Run-Wait $f '/S'
+      }
+      'Discord' {
+        $f = Get-File 'https://discord.com/api/downloads/distributions/app/installers/latest?channel=stable&platform=win&arch=x64' 'discord.exe'
+        Run-Wait $f '-s'
+      }
+    }
+    "$a instalado"
+  } catch { "$a falhou: $_" }
+}
+
+St 92 'Arrumando a barra de tarefas'
+$names = @{
+  'Firefox' = 'Firefox'; 'Chrome' = 'Google Chrome'; '7-Zip' = '7-Zip File Manager'; 'VLC' = 'VLC media player'
+  'Notepad++' = 'Notepad++'; 'WinRAR' = 'WinRAR'; 'Sysinternals' = 'Process Explorer'; 'Python' = 'Python'
+  'Git' = 'Git Bash'; 'Node.js' = 'Node.js command prompt'; 'Obsidian' = 'Obsidian'; 'Discord' = 'Discord'
+}
+$roots = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs"
+$entries = @()
+foreach ($a in @($o.fixar)) {
+  if ($apps -notcontains $a -or -not $names[$a]) { continue }
+  $lnk = Get-ChildItem $roots -Recurse -Filter "$($names[$a]).lnk" -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($lnk) { $entries += "<taskbar:DesktopApp DesktopApplicationLinkPath=`"$($lnk.FullName)`" />" } else { "Atalho de $a nao encontrado" }
+}
+if (-not $o.semEdge) { $entries += '<taskbar:DesktopApp DesktopApplicationID="MSEdge" />' }
+$xml = @"
+<?xml version="1.0" encoding="utf-8"?>
+<LayoutModificationTemplate xmlns="http://schemas.microsoft.com/Start/2014/LayoutModification" xmlns:defaultlayout="http://schemas.microsoft.com/Start/2014/FullDefaultLayout" xmlns:start="http://schemas.microsoft.com/Start/2014/StartLayout" xmlns:taskbar="http://schemas.microsoft.com/Start/2014/TaskbarLayout" Version="1">
+  <CustomTaskbarLayoutCollection PinListPlacement="Replace">
+    <defaultlayout:TaskbarLayout>
+      <taskbar:TaskbarPinList>
+        $($entries -join "`n        ")
+      </taskbar:TaskbarPinList>
+    </defaultlayout:TaskbarLayout>
+  </CustomTaskbarLayoutCollection>
+</LayoutModificationTemplate>
+"@
+$lay = 'C:\Windows\TaskbarLayout.xml'
+$xml | Set-Content $lay -Encoding utf8
+Reg 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' StartLayoutFile $lay ExpandString
+Reg 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' LockedStartLayout 1
+Remove-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Taskband' -Recurse -Force -ErrorAction SilentlyContinue
+$up = "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"
+Get-ChildItem $up -Filter 'File Explorer (*' -ErrorAction SilentlyContinue | Remove-Item -Force
+if ($o.semEdge) { Get-ChildItem $up -Filter '*Edge*.lnk' -ErrorAction SilentlyContinue | Remove-Item -Force }
+if ($o.semEdge) { Get-ChildItem 'C:\Users\Public\Desktop', "$env:USERPROFILE\Desktop" -Filter '*Edge*.lnk' -ErrorAction SilentlyContinue | Remove-Item -Force }
+Stop-Process -Name explorer -Force
+Start-Sleep 4
+if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer }
+Start-Sleep 4
+Reg 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' LockedStartLayout 0
+
+if ($o.share) { Start-Process explorer "$env:USERPROFILE\Desktop\Compartilhado" }
+if ($apps -contains 'Firefox') { Start-Process 'C:\Program Files\Mozilla Firefox\firefox.exe' }
+elseif ($apps -contains 'Chrome') { Start-Process 'C:\Program Files\Google\Chrome\Application\chrome.exe' }
+
+St 100 'Pronto'
+"Taskbar XML:"; Get-Content $lay
+"Barra fixada: "; Get-ChildItem "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar" -ErrorAction SilentlyContinue | ForEach-Object Name
+"Apps instalados:"; foreach ($p in 'C:\Program Files\Mozilla Firefox\firefox.exe','C:\Program Files\Google\Chrome\Application\chrome.exe','C:\Program Files\7-Zip\7zFM.exe','C:\Program Files\VideoLAN\VLC\vlc.exe') { "$p : $(Test-Path $p)" }
+Stop-Transcript | Out-Null
+Copy-Item $log 'C:\Status\preparacao.log' -Force -ErrorAction SilentlyContinue
