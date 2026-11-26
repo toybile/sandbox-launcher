@@ -185,7 +185,6 @@ $iconF = Join-Path $cfgDir 'icone.ico'
 
     <Border Grid.Row="2" Background="$($T.Foot)" BorderBrush="$($T.Line)" BorderThickness="0,1,0,0" Padding="24,14">
       <StackPanel>
-        <TextBlock x:Name="Resumo" Style="{StaticResource Sub}" Margin="0,0,0,10"/>
         <StackPanel x:Name="ProgBox" Margin="0,0,0,12" Visibility="Collapsed">
           <TextBlock x:Name="ProgTxt" FontSize="12" Margin="0,0,0,6"/>
           <Border x:Name="ProgTrack" Height="4" CornerRadius="2" Background="$($T.Line)">
@@ -201,12 +200,13 @@ $iconF = Join-Path $cfgDir 'icone.ico'
         </StackPanel>
         <DockPanel>
           <Button x:Name="BClose" DockPanel.Dock="Left" Content="Fechar Sandbox aberto" Visibility="Collapsed"/>
-          <Grid HorizontalAlignment="Right">
+          <Grid DockPanel.Dock="Right" HorizontalAlignment="Right">
             <Border x:Name="GlowBd" CornerRadius="5" Background="$($T.Acc)" Opacity="0" Margin="2"><Border.Effect><BlurEffect Radius="16"/></Border.Effect></Border>
             <Button x:Name="BGo" Background="$($T.Acc)" Foreground="$($T.AccFg)" BorderBrush="$($T.Acc)" Padding="24,8" FontWeight="SemiBold">
               <TextBlock x:Name="BGoTxt" Text="Abrir Sandbox" Foreground="$($T.AccFg)"/>
             </Button>
           </Grid>
+          <TextBlock x:Name="Resumo" Style="{StaticResource Sub}" VerticalAlignment="Center" Margin="0,0,16,0" TextTrimming="CharacterEllipsis" MaxHeight="34"/>
         </DockPanel>
       </StackPanel>
     </Border>
@@ -333,18 +333,17 @@ $sub = New-Object Windows.Controls.TextBlock; $sub.Style = $subStyle; $sub.Text 
 $sP = Add-Section 'Predefinição'
 $sP.Card.Padding = '14,12'
 # Cartões: ícone, nome e resumo; o último salva a escolha atual
-$presetWrap = New-Object Windows.Controls.WrapPanel; $presetWrap.Margin = '0,0,-8,0'
+$presetWrap = New-Object Windows.Controls.WrapPanel; $presetWrap.Margin = '0,0,-6,0'
 [void]$sP.Rows.Children.Add($presetWrap)
 $script:presetCards = New-Object Collections.ArrayList; $script:presetSel = -1
 $accC = Col $T.Acc; $accTint = [Windows.Media.Color]::FromArgb(0x26, $accC.R, $accC.G, $accC.B)
 function New-Card($glyph, $title, $desc, [scriptblock]$click) {
-  $bd = New-Object Windows.Controls.Border; $bd.Width = 112; $bd.Margin = '0,0,8,8'; $bd.CornerRadius = 8; $bd.BorderThickness = 1
-  $bd.BorderBrush = Br $T.Line; $bd.Background = Br $T.Seg; $bd.Padding = '12,10'; $bd.Cursor = 'Hand'
-  $sp = New-Object Windows.Controls.StackPanel
-  $gi = New-Object Windows.Controls.TextBlock; $gi.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $gi.FontSize = 18; $gi.Text = $glyph; $gi.Foreground = Br $T.Acc
-  $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = $title; $t1.FontWeight = 'SemiBold'; $t1.FontSize = 13; $t1.Margin = '0,8,0,0'; $t1.TextTrimming = 'CharacterEllipsis'
-  $t2 = New-Object Windows.Controls.TextBlock; $t2.Style = $subStyle; $t2.FontSize = 11; $t2.Text = $desc; $t2.TextWrapping = 'NoWrap'; $t2.TextTrimming = 'CharacterEllipsis'
-  [void]$sp.Children.Add($gi); [void]$sp.Children.Add($t1); [void]$sp.Children.Add($t2); $bd.Child = $sp
+  $bd = New-Object Windows.Controls.Border; $bd.Margin = '0,0,6,6'; $bd.CornerRadius = 6; $bd.BorderThickness = 1
+  $bd.BorderBrush = Br $T.Line; $bd.Background = Br $T.Seg; $bd.Padding = '10,6,12,6'; $bd.Cursor = 'Hand'; $bd.ToolTip = $desc
+  $sp = New-Object Windows.Controls.StackPanel; $sp.Orientation = 'Horizontal'
+  $gi = New-Object Windows.Controls.TextBlock; $gi.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $gi.FontSize = 14; $gi.Text = $glyph; $gi.Foreground = Br $T.Acc; $gi.VerticalAlignment = 'Center'
+  $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = $title; $t1.FontSize = 13; $t1.Margin = '8,0,0,0'; $t1.VerticalAlignment = 'Center'; $t1.MaxWidth = 160; $t1.TextTrimming = 'CharacterEllipsis'
+  [void]$sp.Children.Add($gi); [void]$sp.Children.Add($t1); $bd.Child = $sp
   $bd.Tag = @{ Sel = $false; Click = $click }
   $bd.Add_MouseEnter({ param($x) if (-not $x.Tag.Sel) { CAnim $x.Background $T.Hover 160 } })
   $bd.Add_MouseLeave({ param($x) if (-not $x.Tag.Sel) { CAnim $x.Background $T.Seg 260 } })
@@ -377,7 +376,20 @@ $bCancel = New-Object Windows.Controls.Button; $bCancel.Content = 'Cancelar'; $b
 $tbName = New-Object Windows.Controls.TextBox
 [void]$sv2.Children.Add($bCancel); [void]$sv2.Children.Add($bOk); [void]$sv2.Children.Add($tbName)
 $saveErr = New-Object Windows.Controls.TextBlock; $saveErr.FontSize = 12; $saveErr.Foreground = Br '#C42B1C'; $saveErr.Margin = '2,4,0,0'; $saveErr.Visibility = 'Collapsed'
-[void]$savePanel.Children.Add($sv2); [void]$savePanel.Children.Add($saveErr)
+$icoRow = New-Object Windows.Controls.WrapPanel; $icoRow.Margin = '0,8,0,0'
+$icoLbl = New-Object Windows.Controls.TextBlock; $icoLbl.Style = $subStyle; $icoLbl.Text = 'Ícone:'; $icoLbl.VerticalAlignment = 'Center'; $icoLbl.Margin = '2,0,8,0'; [void]$icoRow.Children.Add($icoLbl)
+$script:icoBtns = New-Object Collections.ArrayList; $script:saveGlyph = 0xE734
+foreach ($g in 0xE734, 0xEB51, 0xE7FC, 0xE943, 0xE8D6, 0xE714, 0xE8F1, 0xE77B, 0xE7C3, 0xE945, 0xE913, 0xEA18) {
+  $ib = New-Object Windows.Controls.Border; $ib.Width = 30; $ib.Height = 30; $ib.CornerRadius = 5; $ib.Margin = '0,0,4,0'; $ib.Cursor = 'Hand'; $ib.BorderThickness = 1; $ib.BorderBrush = Br '#00000000'; $ib.Background = Br '#00000000'
+  $it = New-Object Windows.Controls.TextBlock; $it.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $it.FontSize = 14; $it.Text = [char]$g; $it.HorizontalAlignment = 'Center'; $it.VerticalAlignment = 'Center'; $ib.Child = $it
+  $ib.Tag = $g; $ib.Add_MouseLeftButtonUp({ param($x) Set-SaveGlyph $x.Tag })
+  [void]$script:icoBtns.Add($ib); [void]$icoRow.Children.Add($ib)
+}
+function Set-SaveGlyph($g) {
+  $script:saveGlyph = $g
+  foreach ($b in $script:icoBtns) { $on = ($b.Tag -eq $g); CAnim $b.Background $(if ($on) { $accTint } else { Col '#00000000' }) 160; CAnim $b.BorderBrush $(if ($on) { $T.Acc } else { '#00000000' }) 160 }
+}
+[void]$savePanel.Children.Add($sv2); [void]$savePanel.Children.Add($icoRow); [void]$savePanel.Children.Add($saveErr)
 [void]$sP.Rows.Children.Add($savePanel)
 
 # Sistema
@@ -449,7 +461,7 @@ foreach ($a in $catalog) {
 # Apps do seu PC (começa vazio; o usuário adiciona ou procura)
 $pcFile = "$dataDir\apps-pc.json"
 $script:pcApps = New-Object Collections.ArrayList
-try { foreach ($x in @(Get-Content $pcFile -Raw -Encoding utf8 -ErrorAction Stop | ConvertFrom-Json)) { if ($x.n) { [void]$script:pcApps.Add(@{ n = $x.n; id = $x.id; pasta = $x.pasta; exe = $x.exe; arquivo = $x.arquivo }) } } } catch {}
+try { $pcJ = Get-Content $pcFile -Raw -Encoding utf8 -ErrorAction Stop | ConvertFrom-Json; foreach ($x in $pcJ) { if ($x.n) { [void]$script:pcApps.Add(@{ n = $x.n; id = $x.id; pasta = $x.pasta; exe = $x.exe; arquivo = $x.arquivo }) } } } catch {}
 $pcSw = @{}; $pcPin = @{}
 $pcSep = New-Object Windows.Controls.Border; $pcSep.Height = 1; $pcSep.Background = Br $T.Line; $pcSep.Margin = '10,4'
 [void]$sAp.Rows.Children.Add($pcSep)
@@ -667,11 +679,11 @@ function Fill-Presets {
   $script:presetNames = @($builtin.Keys) + @($u.Keys)
   foreach ($n in $script:presetNames) {
     $p = if ($builtin.Contains($n)) { $builtin[$n] } else { $u[$n] }
-    $g = if ($presetGlyph[$n]) { $presetGlyph[$n] } else { [char]0xE734 }
+    $g = if ($presetGlyph[$n]) { $presetGlyph[$n] } elseif ($p.icone) { [char][int]$p.icone } else { [char]0xE734 }
     $cd = New-Card $g $n (Get-PresetSummary $p) { param($x) $i = $script:presetCards.IndexOf($x); Select-Preset $i; Apply-Preset $i }
     [void]$script:presetCards.Add($cd); [void]$presetWrap.Children.Add($cd)
   }
-  $script:saveCard = New-Card ([char]0xE710) 'Salvar atual' 'esta escolha' { param($x) Open-Save }
+  $script:saveCard = New-Card ([char]0xE710) 'Salvar' 'Salvar a escolha atual como predefinição' { param($x) Open-Save }
   $script:saveCard.Background = Br '#00000000'; $script:saveCard.Tag.Sel = $true
   $script:saveCard.Add_MouseEnter({ param($x) CAnim $x.Background $T.Hover 160 }); $script:saveCard.Add_MouseLeave({ param($x) CAnim $x.Background '#00000000' 260 })
   [void]$presetWrap.Children.Add($script:saveCard)
@@ -680,7 +692,8 @@ function Set-PresetLabel([int]$i) {
   $script:presetIdx = $i
   $isUser = $i -ge $builtin.Count
   $bDel.Visibility = $(if ($isUser) { 'Visible' } else { 'Collapsed' })
-  $pState.Text = $(if ($i -lt 0) { 'Personalizado' } elseif ($isUser) { 'Sua predefinição' } else { 'Predefinição pronta' })
+  if ($i -ge 0) { $script:basedOn = $script:presetNames[$i] }
+  $pState.Text = $(if ($i -lt 0) { if ($script:basedOn) { "Personalizado, a partir de $($script:basedOn)" } else { 'Personalizado' } } elseif ($isUser) { "Sua predefinição: $($script:presetNames[$i])" } else { "Predefinição pronta: $($script:presetNames[$i])" })
 }
 function Apply-Preset([int]$i) {
   $n = $script:presetNames[$i]
@@ -745,13 +758,13 @@ $sl.Add_ValueChanged({ Update-Ui })
 
 # Salvar inline
 function Close-Save { Set-Shown $savePanel $false; $saveErr.Visibility = 'Collapsed' }
-function Open-Save { $tbName.Text = ''; $saveErr.Visibility = 'Collapsed'; Set-Shown $savePanel $true; $tbName.Focus() | Out-Null }
+function Open-Save { $tbName.Text = ''; $saveErr.Visibility = 'Collapsed'; Set-SaveGlyph 0xE734; Set-Shown $savePanel $true; $tbName.Focus() | Out-Null }
 $bCancel.Add_Click({ Close-Save })
 $doSave = {
   $n = $tbName.Text.Trim()
   if (-not $n) { $saveErr.Text = 'Digite um nome.'; $saveErr.Visibility = 'Visible'; return }
   if ($builtin.Contains($n)) { $saveErr.Text = 'Esse nome já é de uma predefinição pronta.'; $saveErr.Visibility = 'Visible'; return }
-  $u = Get-UserPresets; $u[$n] = Get-State
+  $u = Get-UserPresets; $st = Get-State; $st.icone = [int]$script:saveGlyph; $u[$n] = $st
   $u | ConvertTo-Json -Depth 5 | Set-Content $presetsF -Encoding utf8
   Fill-Presets; $w.UpdateLayout()
   $i = [array]::IndexOf($script:presetNames, $n); Select-Preset $i; Set-PresetLabel $i
