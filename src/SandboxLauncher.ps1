@@ -51,8 +51,8 @@ $catalog = @(
 $light = 1
 try { $light = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize').AppsUseLightTheme } catch {}
 $dark = ($light -eq 0)
-if ($dark) { $T = @{ Card = '#0FFFFFFF'; Hover = '#0DFFFFFF'; Line = '#1AFFFFFF'; Fg = '#FFFFFF'; Sub = '#B8FFFFFF'; Acc = '#60CDFF'; AccFg = '#000000'; Off = '#A0FFFFFF'; Seg = '#14FFFFFF'; Btn = '#14FFFFFF'; Foot = '#08FFFFFF'; Toast = '#F2303030'; Input = '#1AFFFFFF' } }
-else       { $T = @{ Card = '#B3FFFFFF'; Hover = '#0A000000'; Line = '#14000000'; Fg = '#1A1A1A'; Sub = '#5F5F5F'; Acc = '#0067C0'; AccFg = '#FFFFFF'; Off = '#8A8A8A'; Seg = '#0D000000'; Btn = '#B3FFFFFF'; Foot = '#66FFFFFF'; Toast = '#F7FFFFFF'; Input = '#CCFFFFFF' } }
+if ($dark) { $T = @{ Card = '#0FFFFFFF'; Hover = '#0DFFFFFF'; Line = '#1AFFFFFF'; Fg = '#FFFFFF'; Sub = '#B8FFFFFF'; Acc = '#60CDFF'; AccFg = '#000000'; Off = '#A0FFFFFF'; Seg = '#14FFFFFF'; Btn = '#14FFFFFF'; Foot = '#08FFFFFF'; Toast = '#F2303030'; Input = '#1AFFFFFF'; Sheet = '#FF2C2C2C' } }
+else       { $T = @{ Card = '#B3FFFFFF'; Hover = '#0A000000'; Line = '#14000000'; Fg = '#1A1A1A'; Sub = '#5F5F5F'; Acc = '#0067C0'; AccFg = '#FFFFFF'; Off = '#8A8A8A'; Seg = '#0D000000'; Btn = '#B3FFFFFF'; Foot = '#66FFFFFF'; Toast = '#F7FFFFFF'; Input = '#CCFFFFFF'; Sheet = '#FFF9F9F9' } }
 # Cor de destaque do Windows (a mesma que o Windows 11 usa em botões e interruptores)
 try {
   $uiS = [Windows.UI.ViewManagement.UISettings, Windows.UI.ViewManagement, ContentType = WindowsRuntime]::new()
@@ -182,6 +182,7 @@ $iconF = Join-Path $cfgDir 'icone.ico'
       <StackPanel Orientation="Horizontal">
         <TextBlock x:Name="ToastIco" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE73E;" Foreground="#0F7B0F" VerticalAlignment="Center"/>
         <TextBlock x:Name="ToastTxt" FontSize="13" Margin="8,0,0,0" VerticalAlignment="Center"/>
+        <Button x:Name="ToastAct" Content="Desfazer" Margin="14,-3,-6,-3" Padding="10,3" FontWeight="SemiBold" Foreground="$($T.Acc)" Background="Transparent" BorderBrush="Transparent" Visibility="Collapsed"/>
       </StackPanel>
     </Border>
 
@@ -201,12 +202,14 @@ $iconF = Join-Path $cfgDir 'icone.ico'
           </Border>
         </StackPanel>
         <DockPanel>
-          <Button x:Name="BClose" DockPanel.Dock="Left" Content="Fechar Sandbox aberto" Visibility="Collapsed"/>
           <Button x:Name="BMore" DockPanel.Dock="Right" Padding="10,0" Margin="2,0,0,0" Background="$($T.Acc)" Foreground="$($T.AccFg)" BorderBrush="$($T.Acc)" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" Content="&#xE70E;" ToolTip="Mais opções"/>
           <Grid DockPanel.Dock="Right" HorizontalAlignment="Right">
             <Border x:Name="GlowBd" CornerRadius="5" Background="$($T.Acc)" Opacity="0" Margin="2"><Border.Effect><BlurEffect Radius="16"/></Border.Effect></Border>
-            <Button x:Name="BGo" Background="$($T.Acc)" Foreground="$($T.AccFg)" BorderBrush="$($T.Acc)" Padding="24,8" FontWeight="SemiBold">
-              <TextBlock x:Name="BGoTxt" Text="Abrir Sandbox" Foreground="$($T.AccFg)"/>
+            <Button x:Name="BGo" Foreground="$($T.AccFg)" Padding="20,8" FontWeight="SemiBold">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="BGoIco" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE768;" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="$($T.AccFg)"/>
+                <TextBlock x:Name="BGoTxt" Text="Abrir Sandbox" Foreground="$($T.AccFg)"/>
+              </StackPanel>
             </Button>
           </Grid>
           <StackPanel x:Name="FootInfo" VerticalAlignment="Center" Margin="0,0,16,0">
@@ -217,6 +220,39 @@ $iconF = Join-Path $cfgDir 'icone.ico'
         </DockPanel>
       </StackPanel>
     </Border>
+
+    <!-- Folha de opções que sobe do rodapé -->
+    <Grid x:Name="Sheet" Grid.RowSpan="3" Visibility="Collapsed">
+      <Border x:Name="SheetDim" Background="#59000000" Opacity="0"/>
+      <Border x:Name="SheetCard" VerticalAlignment="Bottom" Background="$($T.Sheet)" BorderBrush="$($T.Line)" BorderThickness="1,1,1,0" CornerRadius="12,12,0,0" Padding="14,8,14,16">
+        <Border.RenderTransform><TranslateTransform x:Name="SheetY" Y="320"/></Border.RenderTransform>
+        <StackPanel>
+          <Border Width="36" Height="4" CornerRadius="2" Background="$($T.Off)" Opacity="0.6" Margin="0,0,0,10"/>
+          <TextBlock x:Name="SheetTitle" FontWeight="SemiBold" FontSize="14" Margin="6,0,0,8"/>
+          <UniformGrid x:Name="SheetItems" Columns="2"/>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- Caixa central no estilo do Windows 11 -->
+    <Grid x:Name="Dlg" Grid.RowSpan="3" Visibility="Collapsed">
+      <Border x:Name="DlgDim" Background="#59000000" Opacity="0"/>
+      <Border x:Name="DlgCard" Width="400" VerticalAlignment="Center" HorizontalAlignment="Center" Background="$($T.Sheet)" BorderBrush="$($T.Line)" BorderThickness="1" CornerRadius="8" RenderTransformOrigin="0.5,0.5" Opacity="0">
+        <Border.RenderTransform><ScaleTransform x:Name="DlgScale" ScaleX="1.04" ScaleY="1.04"/></Border.RenderTransform>
+        <StackPanel>
+          <StackPanel Margin="24,22,24,22">
+            <TextBlock x:Name="DlgTitle" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,14"/>
+            <ContentControl x:Name="DlgContent" Focusable="False" IsTabStop="False"/>
+          </StackPanel>
+          <Border Background="$($T.Foot)" BorderBrush="$($T.Line)" BorderThickness="0,1,0,0" CornerRadius="0,0,8,8" Padding="24,18">
+            <UniformGrid Columns="2">
+              <Button x:Name="DlgOk" Margin="0,0,4,0" Padding="12,6" FontWeight="SemiBold"/>
+              <Button x:Name="DlgCancel" Content="Cancelar" Margin="4,0,0,0" Padding="12,6"/>
+            </UniformGrid>
+          </Border>
+        </StackPanel>
+      </Border>
+    </Grid>
   </Grid>
 </Window>
 "@
@@ -383,29 +419,27 @@ function Set-Chips($panel, [string[]]$items) {
     $x = New-Object Windows.Controls.TextBlock; $x.Text = $chipTxt; $x.FontSize = 11; $x.Foreground = Br $T.Sub; $b.Child = $x; [void]$panel.Children.Add($b)
   }
 }
-$savePanel = New-Panel; $savePanel.Margin = '0,10,0,0'
-$sv2 = New-Object Windows.Controls.DockPanel
-$bOk = New-Object Windows.Controls.Button; $bOk.Content = 'Salvar'; $bOk.Margin = '6,0,0,0'; $bOk.Background = Br $T.Acc; $bOk.Foreground = Br $T.AccFg; $bOk.BorderBrush = Br $T.Acc
-$bCancel = New-Object Windows.Controls.Button; $bCancel.Content = 'Cancelar'; $bCancel.Margin = '6,0,0,0'
-[Windows.Controls.DockPanel]::SetDock($bCancel, 'Right'); [Windows.Controls.DockPanel]::SetDock($bOk, 'Right')
-$tbName = New-Object Windows.Controls.TextBox
-[void]$sv2.Children.Add($bCancel); [void]$sv2.Children.Add($bOk); [void]$sv2.Children.Add($tbName)
-$saveErr = New-Object Windows.Controls.TextBlock; $saveErr.FontSize = 12; $saveErr.Foreground = Br '#C42B1C'; $saveErr.Margin = '2,4,0,0'; $saveErr.Visibility = 'Collapsed'
-$icoRow = New-Object Windows.Controls.WrapPanel; $icoRow.Margin = '0,8,0,0'
-$icoLbl = New-Object Windows.Controls.TextBlock; $icoLbl.Style = $subStyle; $icoLbl.Text = 'Ícone:'; $icoLbl.VerticalAlignment = 'Center'; $icoLbl.Margin = '2,0,8,0'; [void]$icoRow.Children.Add($icoLbl)
+# Conteúdo da caixa de salvar/editar predefinição (mostrado dentro de Show-Dlg)
+$editContent = New-Object Windows.Controls.StackPanel
+function New-Lbl($t) { $l = New-Object Windows.Controls.TextBlock; $l.Text = $t; $l.FontSize = 13; $l.Margin = '0,0,0,6'; $l }
+[void]$editContent.Children.Add((New-Lbl 'Nome'))
+$tbName = New-Object Windows.Controls.TextBox; $tbName.Height = 32; $tbName.VerticalContentAlignment = 'Center'; [void]$editContent.Children.Add($tbName)
+$saveErr = New-Object Windows.Controls.TextBlock; $saveErr.FontSize = 12; $saveErr.Foreground = Br '#C42B1C'; $saveErr.Margin = '2,6,0,0'; $saveErr.Visibility = 'Collapsed'; [void]$editContent.Children.Add($saveErr)
+$icoL = New-Lbl 'Ícone'; $icoL.Margin = '0,16,0,6'; [void]$editContent.Children.Add($icoL)
+$icoRow = New-Object Windows.Controls.Primitives.UniformGrid; $icoRow.Columns = 6; $icoRow.HorizontalAlignment = 'Left'
+[void]$editContent.Children.Add($icoRow)
 $script:icoBtns = New-Object Collections.ArrayList; $script:saveGlyph = 0xE734
 foreach ($g in 0xE734, 0xEB51, 0xE7FC, 0xE943, 0xE8D6, 0xE714, 0xE8F1, 0xE77B, 0xE7C3, 0xE945, 0xE913, 0xEA18) {
-  $ib = New-Object Windows.Controls.Border; $ib.Width = 30; $ib.Height = 30; $ib.CornerRadius = 5; $ib.Margin = '0,0,4,0'; $ib.Cursor = 'Hand'; $ib.BorderThickness = 1; $ib.BorderBrush = Br '#00000000'; $ib.Background = Br '#00000000'
-  $it = New-Object Windows.Controls.TextBlock; $it.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $it.FontSize = 14; $it.Text = [char]$g; $it.HorizontalAlignment = 'Center'; $it.VerticalAlignment = 'Center'; $ib.Child = $it
+  $ib = New-Object Windows.Controls.Border; $ib.Width = 44; $ib.Height = 40; $ib.CornerRadius = 6; $ib.Margin = '0,0,6,6'; $ib.Cursor = 'Hand'; $ib.BorderThickness = 1; $ib.BorderBrush = Br $T.Line; $ib.Background = Br $T.Seg
+  $it = New-Object Windows.Controls.TextBlock; $it.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $it.FontSize = 16; $it.Text = [char]$g; $it.HorizontalAlignment = 'Center'; $it.VerticalAlignment = 'Center'; $ib.Child = $it
   $ib.Tag = $g; $ib.Add_MouseLeftButtonUp({ param($x) Set-SaveGlyph $x.Tag })
+  $ib.Add_MouseEnter({ param($x) if ($x.Tag -ne $script:saveGlyph) { CAnim $x.Background $T.Hover 120 } }); $ib.Add_MouseLeave({ param($x) if ($x.Tag -ne $script:saveGlyph) { CAnim $x.Background $T.Seg 200 } })
   [void]$script:icoBtns.Add($ib); [void]$icoRow.Children.Add($ib)
 }
 function Set-SaveGlyph($g) {
   $script:saveGlyph = $g
-  foreach ($b in $script:icoBtns) { $on = ($b.Tag -eq $g); CAnim $b.Background $(if ($on) { $accTint } else { Col '#00000000' }) 160; CAnim $b.BorderBrush $(if ($on) { $T.Acc } else { '#00000000' }) 160 }
+  foreach ($b in $script:icoBtns) { $on = ($b.Tag -eq $g); CAnim $b.Background $(if ($on) { $accTint } else { Col $T.Seg }) 160; CAnim $b.BorderBrush $(if ($on) { $T.Acc } else { $T.Line }) 160; $b.Child.Foreground = Br $(if ($on) { $T.Acc } else { $T.Fg }) }
 }
-[void]$savePanel.Children.Add($sv2); [void]$savePanel.Children.Add($icoRow); [void]$savePanel.Children.Add($saveErr)
-[void]$sP.Rows.Children.Add($savePanel)
 
 # Sistema
 $sS = Add-Section 'Sistema'
@@ -539,19 +573,15 @@ $script:pcFilter = 0
 $pcFilterSeg = New-Seg @('Todos', 'Ligados') { param($i, $prev) $script:pcFilter = $i; Apply-Find }; $pcFilterSeg.Index = 0
 $pcFilterSeg.Root.Margin = '0,0,0,4'; $pcFilterSeg.Root.VerticalAlignment = 'Center'
 $pcBtns.Children.Insert(0, $pcFilterSeg.Root); $pcFilterSeg.Root.Margin = '0,0,10,4'
+$catGlyph = @{ 'Jogos' = [char]0xE7FC; 'Programação' = [char]0xE943; 'Escritório' = [char]0xE8A5; 'Internet' = [char]0xE774; 'Mídia' = [char]0xE8B2; 'Outros' = [char]0xE74C }
 function Show-CatMenu($anchor, $n) {
-  $m = New-Object Windows.Controls.ContextMenu; $m.PlacementTarget = $anchor
-  $hd = New-Object Windows.Controls.MenuItem; $hd.Header = 'Mover para'; $hd.IsEnabled = $false; [void]$m.Items.Add($hd)
   $cur = Get-PcCat ($script:pcApps | Where-Object { $_.n -eq $n } | Select-Object -First 1)
-  foreach ($ct in $pcCats) {
-    $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $ct; $mi.IsCheckable = $true; $mi.IsChecked = ($ct -eq $cur); $mi.Tag = @($n, $ct)
-    $mi.Add_Click({ param($x) $a = $script:pcApps | Where-Object { $_.n -eq $x.Tag[0] } | Select-Object -First 1; $a.cat = $x.Tag[1]; Save-PcApps; Render-PcApps; Update-Ui })
-    [void]$m.Items.Add($mi)
+  $items = foreach ($ct in $pcCats) {
+    @{ g = $catGlyph[$ct]; t = $ct; d = $(if ($ct -eq $cur) { 'Categoria atual' } else { 'Mover para cá' }); off = ($ct -eq $cur); v = @($n, $ct)
+       a = { param($v) $a = $script:pcApps | Where-Object { $_.n -eq $v[0] } | Select-Object -First 1; $a.cat = $v[1]; Save-PcApps; Render-PcApps; Update-Ui } }
   }
-  [void]$m.Items.Add((New-Object Windows.Controls.Separator))
-  $rmi = New-Object Windows.Controls.MenuItem; $rmi.Header = 'Tirar da lista'; $rmi.Foreground = Br '#C42B1C'; $rmi.Tag = $n
-  $rmi.Add_Click({ param($x) Remove-PcApp $x.Tag }); [void]$m.Items.Add($rmi)
-  $m.IsOpen = $true
+  $items = @($items) + @(@{ g = [char]0xE74D; t = 'Tirar da lista'; d = 'Não aparece mais aqui'; danger = $true; v = $n; a = { param($v) Remove-PcApp $v } })
+  Show-Sheet $n $items
 }
 function Remove-PcApp($n) { $script:pcApps.Remove(($script:pcApps | Where-Object { $_.n -eq $n } | Select-Object -First 1)); Save-PcApps; Render-PcApps; Update-Ui }
 $script:pcHdrs = @{}
@@ -708,13 +738,73 @@ $sTips = New-Sw; [void](Add-Row $sLim 'Sem dicas e sugestões' 'Sem anúncios no
 $sDef = New-Sw;  [void](Add-Row $sLim 'Desligar o Defender' 'Mais leve, mas arquivos suspeitos não são barrados lá dentro' $sDef)
 
 # Aviso
-function Show-Toast($text, $glyph = [char]0xE73E, $color = '#0F7B0F') {
+# $undo: scriptblock opcional; mostra "Desfazer" e deixa o aviso mais tempo na tela
+function Show-Toast($text, $glyph = [char]0xE73E, $color = '#0F7B0F', $undo = $null) {
   $c.ToastTxt.Text = $text; $c.ToastIco.Text = $glyph; $c.ToastIco.Foreground = Br $color
+  $script:toastUndo = $undo
+  $c.ToastAct.Visibility = $(if ($undo) { 'Visible' } else { 'Collapsed' }); $c.Toast.IsHitTestVisible = [bool]$undo
+  $hold = $(if ($undo) { 6000 } else { 2400 })
   $k = New-Object Windows.Media.Animation.DoubleAnimationUsingKeyFrames
-  foreach ($f in @(@(0, 0), @(200, 1), @(2400, 1), @(2700, 0))) { [void]$k.KeyFrames.Add((New-Object Windows.Media.Animation.EasingDoubleKeyFrame($f[1], [Windows.Media.Animation.KeyTime]::FromTimeSpan([TimeSpan]::FromMilliseconds($f[0]))))) }
+  foreach ($f in @(@(0, 0), @(200, 1), @($hold, 1), @(($hold + 300), 0))) { [void]$k.KeyFrames.Add((New-Object Windows.Media.Animation.EasingDoubleKeyFrame($f[1], [Windows.Media.Animation.KeyTime]::FromTimeSpan([TimeSpan]::FromMilliseconds($f[0]))))) }
+  $k.Add_Completed({ $c.Toast.IsHitTestVisible = $false; $script:toastUndo = $null })
   $c.Toast.BeginAnimation($OP, $k)
   Anim $c.ToastY ([Windows.Media.TranslateTransform]::YProperty) 0 260 10
 }
+$c.ToastAct.Add_Click({ $u = $script:toastUndo; $script:toastUndo = $null; $c.Toast.BeginAnimation($OP, $null); Anim $c.Toast $OP 0 200; $c.Toast.IsHitTestVisible = $false; if ($u) { & $u } })
+
+# Caixa central (Windows 11): título, conteúdo, botão principal e Cancelar
+function Show-Dlg($title, $content, $okText, [scriptblock]$onOk, $danger = $false) {
+  $c.DlgTitle.Text = $title; $c.DlgContent.Content = $content; $c.DlgOk.Content = $okText; $script:dlgOk = $onOk
+  $bg = $(if ($danger) { '#C42B1C' } else { $T.Acc }); $c.DlgOk.Background = Br $bg; $c.DlgOk.BorderBrush = Br $bg; $c.DlgOk.Foreground = Br $(if ($danger) { '#FFFFFF' } else { $T.AccFg })
+  $c.Dlg.Visibility = 'Visible'; $script:dlgOpen = $true
+  Anim $c.DlgDim $OP 1 180; Anim $c.DlgCard $OP 1 200 0
+  Anim $c.DlgScale ([Windows.Media.ScaleTransform]::ScaleXProperty) 1 260 1.04; Anim $c.DlgScale ([Windows.Media.ScaleTransform]::ScaleYProperty) 1 260 1.04
+}
+function Close-Dlg {
+  if (-not $script:dlgOpen) { return }; $script:dlgOpen = $false
+  Anim $c.DlgDim $OP 0 160; Anim $c.DlgCard $OP 0 140
+  Anim $c.DlgScale ([Windows.Media.ScaleTransform]::ScaleXProperty) 1.04 160; Anim $c.DlgScale ([Windows.Media.ScaleTransform]::ScaleYProperty) 1.04 160
+  $script:dlgHide = New-Object Windows.Threading.DispatcherTimer; $script:dlgHide.Interval = [TimeSpan]::FromMilliseconds(170)
+  $script:dlgHide.Add_Tick({ $script:dlgHide.Stop(); if (-not $script:dlgOpen) { $c.Dlg.Visibility = 'Collapsed'; $c.DlgContent.Content = $null } }); $script:dlgHide.Start()
+}
+$c.DlgOk.Add_Click({ if ($script:dlgOk) { & $script:dlgOk } })
+$c.DlgCancel.Add_Click({ Close-Dlg })
+$c.DlgDim.Add_MouseLeftButtonUp({ Close-Dlg })
+
+# Folha de opções que sobe do rodapé. Itens: @{ g = glifo; t = texto; d = descrição; k = atalho; a = { param($v) ... }; v = valor passado para a; off = $true; danger = $true }
+function Show-Sheet($title, $items) {
+  $c.SheetTitle.Text = $title; $c.SheetItems.Children.Clear()
+  $c.SheetItems.Columns = $(if (@($items).Count -gt 3) { 2 } else { 1 })
+  foreach ($it in $items) {
+    $bd = New-Object Windows.Controls.Border; $bd.CornerRadius = 6; $bd.Padding = '10,9'; $bd.Margin = '2'; $bd.Background = Br '#00000000'; $bd.Cursor = 'Hand'
+    $dp = New-Object Windows.Controls.DockPanel
+    $gl = New-Object Windows.Controls.TextBlock; $gl.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $gl.Text = $it.g; $gl.FontSize = 16; $gl.Width = 22; $gl.VerticalAlignment = 'Center'
+    $gl.Foreground = Br $(if ($it.danger) { '#C42B1C' } else { $T.Acc }); [Windows.Controls.DockPanel]::SetDock($gl, 'Left'); [void]$dp.Children.Add($gl)
+    if ($it.k) { $kb = New-Object Windows.Controls.Border; $kb.CornerRadius = 4; $kb.BorderThickness = 1; $kb.BorderBrush = Br $T.Line; $kb.Padding = '5,0'; $kb.VerticalAlignment = 'Center'
+      $kt = New-Object Windows.Controls.TextBlock; $kt.Text = $it.k; $kt.FontSize = 11; $kt.Foreground = Br $T.Sub; $kb.Child = $kt; [Windows.Controls.DockPanel]::SetDock($kb, 'Right'); [void]$dp.Children.Add($kb) }
+    $tsp = New-Object Windows.Controls.StackPanel; $tsp.Margin = '8,0,6,0'; $tsp.VerticalAlignment = 'Center'
+    $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = $it.t; $t1.FontSize = 13; $t1.TextTrimming = 'CharacterEllipsis'; if ($it.danger) { $t1.Foreground = Br '#C42B1C' }; [void]$tsp.Children.Add($t1)
+    if ($it.d) { $t2 = New-Object Windows.Controls.TextBlock; $t2.Style = $subStyle; $t2.FontSize = 11; $t2.Text = $it.d; $t2.TextTrimming = 'CharacterEllipsis'; $t2.TextWrapping = 'NoWrap'; [void]$tsp.Children.Add($t2) }
+    [void]$dp.Children.Add($tsp); $bd.Child = $dp
+    if ($it.off) { $bd.Opacity = 0.4; $bd.Cursor = 'Arrow' }
+    else {
+      $bd.Tag = $it
+      $bd.Add_MouseEnter({ param($x) CAnim $x.Background $T.Hover 120 }); $bd.Add_MouseLeave({ param($x) CAnim $x.Background '#00000000' 200 })
+      $bd.Add_MouseLeftButtonUp({ param($x) $it = $x.Tag; Close-Sheet; & $it.a $it.v })
+    }
+    [void]$c.SheetItems.Children.Add($bd)
+  }
+  $c.Sheet.Visibility = 'Visible'; $script:sheetOpen = $true
+  $c.SheetCard.UpdateLayout(); $h = [math]::Max(200, $c.SheetCard.ActualHeight + 20)
+  Anim $c.SheetDim $OP 1 180; Anim $c.SheetY ([Windows.Media.TranslateTransform]::YProperty) 0 300 $h
+}
+function Close-Sheet {
+  if (-not $script:sheetOpen) { return }; $script:sheetOpen = $false
+  Anim $c.SheetDim $OP 0 160; Anim $c.SheetY ([Windows.Media.TranslateTransform]::YProperty) ([math]::Max(200, $c.SheetCard.ActualHeight + 20)) 200
+  $script:sheetHide = New-Object Windows.Threading.DispatcherTimer; $script:sheetHide.Interval = [TimeSpan]::FromMilliseconds(210)
+  $script:sheetHide.Add_Tick({ $script:sheetHide.Stop(); if (-not $script:sheetOpen) { $c.Sheet.Visibility = 'Collapsed' } }); $script:sheetHide.Start()
+}
+$c.SheetDim.Add_MouseLeftButtonUp({ Close-Sheet })
 
 # Estado
 function Get-State {
@@ -817,22 +907,28 @@ function Update-Label {
   }
 }
 function Show-PresetMenu($anchor, $n) {
-  $m = New-Object Windows.Controls.ContextMenu; $m.PlacementTarget = $anchor
-  foreach ($it in @(@('Renomear', [char]0xE8AC), @('Trocar ícone', [char]0xE790), @('Excluir', [char]0xE74D))) {
-    $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $it[0]
-    $ic = New-Object Windows.Controls.TextBlock; $ic.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $ic.Text = $it[1]; $mi.Icon = $ic
-    if ($it[0] -eq 'Excluir') { $mi.Foreground = Br '#C42B1C' }
-    $mi.Tag = @($it[0], $n)
-    $mi.Add_Click({ param($x) $a = $x.Tag[0]; $nm = $x.Tag[1]; switch ($a) { 'Renomear' { Open-Save $nm $false } 'Trocar ícone' { Open-Save $nm $true } 'Excluir' { Remove-Preset $nm } } })
-    [void]$m.Items.Add($mi)
-  }
-  $m.IsOpen = $true; $script:lastMenu = $m
+  Show-Sheet $n @(
+    @{ g = [char]0xE8AC; t = 'Renomear'; d = 'Mudar o nome'; k = 'F2'; v = $n; a = { param($v) Open-Save $v $false } }
+    @{ g = [char]0xE790; t = 'Trocar ícone'; d = 'Escolher outro ícone'; v = $n; a = { param($v) Open-Save $v $true } }
+    @{ g = [char]0xE74D; t = 'Excluir'; d = 'Dá para desfazer logo depois'; k = 'Del'; danger = $true; v = $n; a = { param($v) Remove-Preset $v } }
+  )
 }
+# Exclui sem perguntar; o aviso oferece "Desfazer" (volta na mesma posição)
 function Remove-Preset($n) {
-  if ([Windows.MessageBox]::Show("Excluir a predefinição `"$n`"?", 'Sandbox Launcher', 'YesNo', 'Question') -ne 'Yes') { return }
-  $u = Get-UserPresets; $u.Remove($n)
+  $u = Get-UserPresets; if (-not $u.Contains($n)) { return }
+  $script:undoPreset = @{ n = $n; v = $u[$n]; i = @($u.Keys).IndexOf($n) }
+  $u.Remove($n)
   $u | ConvertTo-Json -Depth 5 | Set-Content $presetsF -Encoding utf8
-  Fill-Presets; Set-PresetLabel -1; Show-Toast "Predefinição `"$n`" excluída" ([char]0xE74D) $T.Sub
+  Fill-Presets; Set-PresetLabel -1
+  Show-Toast "Predefinição `"$n`" excluída" ([char]0xE74D) $T.Sub {
+    $d = $script:undoPreset; if (-not $d) { return }
+    $u = Get-UserPresets; $nu = [ordered]@{}; $k = 0
+    foreach ($key in $u.Keys) { if ($k -eq $d.i) { $nu[$d.n] = $d.v }; $nu[$key] = $u[$key]; $k++ }
+    if (-not $nu.Contains($d.n)) { $nu[$d.n] = $d.v }
+    $nu | ConvertTo-Json -Depth 5 | Set-Content $presetsF -Encoding utf8
+    Fill-Presets; $i = [array]::IndexOf($script:presetNames, $d.n); Select-Preset $i; Apply-Preset $i
+    $script:undoPreset = $null; Show-Toast "Predefinição `"$($d.n)`" de volta"
+  }
 }
 function Apply-Preset([int]$i) {
   $n = $script:presetNames[$i]
@@ -898,16 +994,16 @@ foreach ($x in $all) { $x.Add_Click({ Update-Ui }) }
 $sl.Add_ValueChanged({ Update-Ui })
 
 # Salvar inline
-function Close-Save { Set-Shown $savePanel $false; $saveErr.Visibility = 'Collapsed' }
+function Close-Save { Close-Dlg; $saveErr.Visibility = 'Collapsed' }
 # Open-Save $null = salvar a escolha atual; Open-Save "nome" = editar nome e ícone dessa predefinição
 function Open-Save($edit, $iconFocus = $false) {
   $script:editName = $edit; $saveErr.Visibility = 'Collapsed'
-  if ($edit) { $p = (Get-UserPresets)[$edit]; $tbName.Text = $edit; Set-SaveGlyph $(if ($p.icone) { [int]$p.icone } else { 0xE734 }); $bOk.Content = 'Aplicar' }
-  else { $tbName.Text = ''; Set-SaveGlyph 0xE734; $bOk.Content = 'Salvar' }
-  Set-Shown $savePanel $true
-  if (-not $iconFocus) { $tbName.Focus() | Out-Null; $tbName.SelectAll() }
+  if ($edit) { $p = (Get-UserPresets)[$edit]; $tbName.Text = $edit; Set-SaveGlyph $(if ($p.icone) { [int]$p.icone } else { 0xE734 }) }
+  else { $tbName.Text = ''; Set-SaveGlyph 0xE734 }
+  $ttl = $(if (-not $edit) { 'Salvar predefinição' } elseif ($iconFocus) { 'Trocar ícone' } else { 'Renomear predefinição' })
+  Show-Dlg $ttl $editContent $(if ($edit) { 'Aplicar' } else { 'Salvar' }) { & $doSave }
+  if (-not $iconFocus) { $w.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Input, [Action]{ $tbName.Focus() | Out-Null; $tbName.SelectAll() }) | Out-Null }
 }
-$bCancel.Add_Click({ Close-Save })
 $doSave = {
   $n = $tbName.Text.Trim()
   if (-not $n) { $saveErr.Text = 'Digite um nome.'; $saveErr.Visibility = 'Visible'; return }
@@ -924,8 +1020,7 @@ $doSave = {
   $i = [array]::IndexOf($script:presetNames, $n); Select-Preset $i; Set-PresetLabel $i
   Close-Save; Show-Toast $msg
 }
-$bOk.Add_Click($doSave)
-$tbName.Add_KeyDown({ param($s, $e) if ($e.Key -eq 'Return') { & $doSave } elseif ($e.Key -eq 'Escape') { Close-Save } })
+$tbName.Add_KeyDown({ param($s, $e) if ($e.Key -eq 'Return') { & $doSave; $e.Handled = $true } })
 $tbName.Add_TextChanged({ $saveErr.Visibility = 'Collapsed' })
 $bPick.Add_Click({
   $d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = 'Pasta que o Sandbox vai ver'; $d.SelectedPath = $shareDir
@@ -963,18 +1058,29 @@ $c.SV.Add_ScrollChanged({ param($s, $e) if ($e.VerticalChange -ne 0) { Show-Bar 
 
 # Sandbox aberto?
 function Test-Open { [bool](Get-Process WindowsSandboxRemoteSession, WindowsSandboxClient -ErrorAction SilentlyContinue) }
-$c.BClose.Add_Click({
-  if ([Windows.MessageBox]::Show('Fechar o Sandbox aberto? Tudo o que estiver dentro dele será perdido.', 'Sandbox', 'YesNo', 'Warning') -ne 'Yes') { return }
-  Get-Process WindowsSandboxRemoteSession, WindowsSandboxClient, WindowsSandbox -ErrorAction SilentlyContinue | Stop-Process -Force
-  Show-Toast 'Sandbox fechado' ([char]0xE711) $T.Sub
-})
+function Close-SandboxAsk {
+  $tx = New-Object Windows.Controls.TextBlock; $tx.Text = 'Tudo o que estiver dentro dele será perdido: arquivos, apps instalados e abas abertas.'; $tx.TextWrapping = 'Wrap'; $tx.Foreground = Br $T.Sub; $tx.FontSize = 13
+  Show-Dlg 'Fechar o Sandbox?' $tx 'Fechar' {
+    Close-Dlg
+    Get-Process WindowsSandboxRemoteSession, WindowsSandboxClient, WindowsSandbox -ErrorAction SilentlyContinue | Stop-Process -Force
+    Show-Toast 'Sandbox fechado' ([char]0xE711) $T.Sub
+  } $true
+}
+# Botão Abrir/Fechar: troca de cor e texto com transição quando o Sandbox abre ou fecha
+$goBrush = Br $T.Acc; $c.BGo.Background = $goBrush; $c.BGo.BorderBrush = $goBrush; $c.GlowBd.Background = $goBrush; $c.BMore.Background = $goBrush; $c.BMore.BorderBrush = $goBrush
+function Set-GoState([bool]$open) {
+  if ($script:goOpen -eq $open) { return }; $script:goOpen = $open
+  CAnim $goBrush $(if ($open) { '#C42B1C' } else { $T.Acc }) 320
+  $fg = Br $(if ($open) { '#FFFFFF' } else { $T.AccFg })
+  $c.BGoTxt.Foreground = $fg; $c.BGoIco.Foreground = $fg; $c.BMore.Foreground = $fg
+  $c.BGoTxt.Text = $(if ($open) { 'Fechar Sandbox' } else { 'Abrir Sandbox' }); $c.BGoIco.Text = $(if ($open) { [char]0xE71A } else { [char]0xE768 })
+  Anim $c.BGo $OP 1 260 0.6
+}
 function Set-Prog($pct) { $tw = $c.ProgTrack.ActualWidth; if ($tw -gt 0) { Anim $c.ProgFill ([Windows.FrameworkElement]::WidthProperty) ($tw * $pct / 100) 500 } }
 $timer = New-Object Windows.Threading.DispatcherTimer; $timer.Interval = [TimeSpan]::FromSeconds(1.2)
 $timer.Add_Tick({
   $open = Test-Open
-  $c.BClose.Visibility = $(if ($open) { 'Visible' } else { 'Collapsed' })
-  $c.BGo.IsEnabled = -not $open
-  $c.BGoTxt.Text = $(if ($open) { 'Sandbox já aberto' } else { 'Abrir Sandbox' })
+  Set-GoState $open
   if ($script:watching) {
     $f = Join-Path $statusD 'status.txt'
     if (Test-Path $f) {
@@ -1044,23 +1150,19 @@ function Start-Sandbox([bool]$prepare = $true) {
   }
   Show-Toast $(if ($prepare) { 'Abrindo o Sandbox' } else { 'Abrindo o Sandbox sem preparar' }) ([char]0xE768) $T.Acc
 }
-$c.BGo.Add_Click({ Start-Sandbox $true })
+$c.BGo.Add_Click({ if (Test-Open) { Close-SandboxAsk } else { Start-Sandbox $true } })
 
 # Menu do botão Abrir
 function Get-PresetName { if ($script:presetSel -ge 0) { $script:presetNames[$script:presetSel] } else { $null } }
 $c.BMore.Add_Click({
-  $m = New-Object Windows.Controls.ContextMenu; $m.PlacementTarget = $c.BMore; $m.Placement = 'Top'
-  $pn = Get-PresetName
-  foreach ($it in @(@('Abrir sem preparar', [char]0xE768, 'puro'), @('Salvar como arquivo .wsb...', [char]0xE74E, 'wsb'), @($(if ($pn) { "Criar atalho de `"$pn`"" } else { 'Criar atalho (escolha uma predefinição)' }), [char]0xE71B, 'atalho'), @('Ver registro da última preparação', [char]0xE9F9, 'log'))) {
-    $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $it[0]; $mi.Tag = $it[2]
-    $ic = New-Object Windows.Controls.TextBlock; $ic.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $ic.Text = $it[1]; $mi.Icon = $ic
-    if ($it[2] -eq 'atalho' -and -not $pn) { $mi.IsEnabled = $false }
-    if ($it[2] -eq 'log' -and -not (Test-Path (Join-Path $statusD 'preparacao.log'))) { $mi.IsEnabled = $false; $mi.Header = 'Ver registro (ainda não há)' }
-    if ($it[2] -eq 'puro' -and (Test-Open)) { $mi.IsEnabled = $false }
-    $mi.Add_Click({ param($x) Invoke-More $x.Tag })
-    [void]$m.Items.Add($mi)
-  }
-  $m.IsOpen = $true
+  $pn = Get-PresetName; $open = Test-Open; $hasLog = Test-Path (Join-Path $statusD 'preparacao.log')
+  $act = { param($v) Invoke-More $v }
+  Show-Sheet 'Mais opções' @(
+    @{ g = [char]0xE768; t = 'Abrir sem preparar'; d = $(if ($open) { 'Feche o Sandbox aberto antes' } else { 'Sandbox puro, sem apps nem ajustes' }); off = $open; v = 'puro'; a = $act }
+    @{ g = [char]0xE74E; t = 'Salvar como .wsb'; d = 'Abrir depois sem o launcher'; v = 'wsb'; a = $act }
+    @{ g = [char]0xE71B; t = 'Criar atalho'; d = $(if ($pn) { "Abre direto em `"$pn`"" } else { 'Escolha uma predefinição antes' }); off = (-not $pn); v = 'atalho'; a = $act }
+    @{ g = [char]0xE9F9; t = 'Ver registro'; d = $(if ($hasLog) { 'O que a última preparação fez' } else { 'Ainda não há registro' }); off = (-not $hasLog); v = 'log'; a = $act }
+  )
 })
 function Invoke-More($what) {
   switch ($what) {
@@ -1121,6 +1223,15 @@ $last = Read-Json $lastF
 $script:applying = $true
 if ($last) { Set-State $last; $script:applying = $false; Set-PresetLabel -1 }
 else { Set-State $builtin['Completo']; $script:applying = $false; Select-Preset 0; Set-PresetLabel 0 }
-Set-Shown $savePanel $false $true
+# Teclado: Esc fecha folha e caixa; F2 renomeia e Delete exclui a predefinição sua selecionada
+$w.Add_PreviewKeyDown({ param($x, $e)
+  if ($script:dlgOpen) { if ($e.Key -eq 'Escape') { Close-Dlg; $e.Handled = $true }; return }
+  if ($script:sheetOpen) { if ($e.Key -eq 'Escape') { Close-Sheet; $e.Handled = $true }; return }
+  if ([Windows.Input.Keyboard]::FocusedElement -is [Windows.Controls.TextBox]) { return }
+  $pn = Get-PresetName
+  if (-not $pn -or $builtin.Contains($pn)) { return }
+  if ($e.Key -eq 'F2') { Open-Save $pn $false; $e.Handled = $true }
+  elseif ($e.Key -eq 'Delete') { Remove-Preset $pn; $e.Handled = $true }
+})
 if ($env:SANDBOX_UI_TEST) { . $env:SANDBOX_UI_TEST; return }
 [void]$w.ShowDialog()
