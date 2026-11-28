@@ -187,9 +187,9 @@ $iconF = Join-Path $cfgDir 'icone.ico'
     </Border>
 
     <!-- Modo compacto: só o essencial enquanto o Sandbox prepara ou está aberto -->
-    <Grid x:Name="Mini" Grid.Row="1" Grid.RowSpan="2" Visibility="Collapsed" Opacity="0" Margin="24,4,24,20">
-      <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-      <StackPanel VerticalAlignment="Center">
+    <Grid x:Name="Mini" Grid.Row="1" Grid.RowSpan="2" Visibility="Collapsed" Opacity="0" Margin="24,10,24,20" VerticalAlignment="Top">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <StackPanel>
         <StackPanel Orientation="Horizontal">
           <Border Width="44" Height="44" CornerRadius="10" Background="$($T.Seg)">
             <TextBlock x:Name="MiniIco" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="20" Foreground="$($T.Acc)" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -207,7 +207,7 @@ $iconF = Join-Path $cfgDir 'icone.ico'
         </Border>
         <TextBlock x:Name="MiniStep" Style="{StaticResource Sub}" FontSize="12" Margin="0,6,0,0" TextTrimming="CharacterEllipsis"/>
       </StackPanel>
-      <Button x:Name="MiniClose" Grid.Row="1" Padding="16,9" FontWeight="SemiBold" Background="#C42B1C" BorderBrush="#C42B1C" Foreground="#FFFFFF">
+      <Button x:Name="MiniClose" Grid.Row="1" Margin="0,18,0,0" Padding="16,9" FontWeight="SemiBold" Background="#C42B1C" BorderBrush="#C42B1C" Foreground="#FFFFFF">
         <StackPanel Orientation="Horizontal">
           <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE71A;" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="#FFFFFF"/>
           <TextBlock Text="Fechar Sandbox" Foreground="#FFFFFF"/>
@@ -790,11 +790,13 @@ function Show-Dlg($title, $content, $okText, [scriptblock]$onOk, $danger = $fals
   $c.DlgTitle.Text = $title; $c.DlgContent.Content = $content; $c.DlgOk.Content = $okText; $script:dlgOk = $onOk
   $bg = $(if ($danger) { '#C42B1C' } else { $T.Acc }); $c.DlgOk.Background = Br $bg; $c.DlgOk.BorderBrush = Br $bg; $c.DlgOk.Foreground = Br $(if ($danger) { '#FFFFFF' } else { $T.AccFg })
   $c.Dlg.Visibility = 'Visible'; $script:dlgOpen = $true
+  if ($script:miniOn) { $c.DlgCard.Measure([Windows.Size]::new(380, [double]::PositiveInfinity)); $need = [math]::Ceiling($c.DlgCard.DesiredSize.Height + 40 + 8); if ($need -gt $w.ActualHeight) { Resize-Win 380 $need } }
   Anim $c.DlgDim $OP 1 180; Anim $c.DlgCard $OP 1 200 0
   Anim $c.DlgScale ([Windows.Media.ScaleTransform]::ScaleXProperty) 1 260 1.04; Anim $c.DlgScale ([Windows.Media.ScaleTransform]::ScaleYProperty) 1 260 1.04
 }
 function Close-Dlg {
   if (-not $script:dlgOpen) { return }; $script:dlgOpen = $false
+  if ($script:miniOn) { Fit-Mini }
   Anim $c.DlgDim $OP 0 160; Anim $c.DlgCard $OP 0 140
   Anim $c.DlgScale ([Windows.Media.ScaleTransform]::ScaleXProperty) 1.04 160; Anim $c.DlgScale ([Windows.Media.ScaleTransform]::ScaleYProperty) 1.04 160
   $script:dlgHide = New-Object Windows.Threading.DispatcherTimer; $script:dlgHide.Interval = [TimeSpan]::FromMilliseconds(170)
@@ -1134,14 +1136,14 @@ function Resize-Win($wd, $ht) {
 function Enter-Mini($name, $glyph, [bool]$prepare) {
   $c.MiniName.Text = $name; $c.MiniIco.Text = $glyph; $script:miniPrepare = $prepare
   $c.MiniFill.Width = 0; $c.MiniTrack.Visibility = $(if ($prepare) { 'Visible' } else { 'Collapsed' })
-  $c.MiniStep.Text = $(if ($prepare) { 'Iniciando o Sandbox...' } else { '' })
+  $c.MiniStep.Text = $(if ($prepare) { 'Iniciando o Sandbox...' } else { '' }); $c.MiniStep.Visibility = $(if ($prepare) { 'Visible' } else { 'Collapsed' })
   Set-MiniState 'Iniciando...' '#9D5D00'
   if ($script:miniOn) { return }; $script:miniOn = $true; Close-Sheet; Close-Dlg
   $script:normSize = @($w.ActualWidth, $w.ActualHeight)
-  $w.MinWidth = 300; $w.MinHeight = 200
+  $w.MinWidth = 300; $w.MinHeight = 140
   Anim $c.SV $OP 0 150; Anim $c.Foot $OP 0 150
   $script:miniT = New-Object Windows.Threading.DispatcherTimer; $script:miniT.Interval = [TimeSpan]::FromMilliseconds(160)
-  $script:miniT.Add_Tick({ $script:miniT.Stop(); $c.SV.Visibility = 'Collapsed'; $c.Foot.Visibility = 'Collapsed'; $c.Mini.Visibility = 'Visible'; Resize-Win 380 270; Anim $c.Mini $OP 1 300 0 120 }); $script:miniT.Start()
+  $script:miniT.Add_Tick({ $script:miniT.Stop(); $c.SV.Visibility = 'Collapsed'; $c.Foot.Visibility = 'Collapsed'; $c.Mini.Visibility = 'Visible'; Fit-Mini; Anim $c.Mini $OP 1 300 0 120 }); $script:miniT.Start()
 }
 function Exit-Mini {
   if (-not $script:miniOn) { return }; $script:miniOn = $false
@@ -1152,6 +1154,11 @@ function Exit-Mini {
     Resize-Win $script:normSize[0] $script:normSize[1]; $w.MinWidth = 500; $w.MinHeight = 500
     Anim $c.SV $OP 1 300 0 150; Anim $c.Foot $OP 1 300 0 150
   }); $script:miniT.Start()
+}
+# Altura da janela compacta = altura do conteúdo (sem espaço sobrando)
+function Fit-Mini {
+  $c.Mini.InvalidateMeasure(); $c.Mini.UpdateLayout(); $c.Mini.Measure([Windows.Size]::new(380, [double]::PositiveInfinity))
+  Resize-Win 380 ([math]::Ceiling($c.Mini.DesiredSize.Height + 40 + 6))
 }
 function Set-MiniState($text, $color) {
   $c.MiniState.Text = $text
@@ -1172,13 +1179,13 @@ $timer.Add_Tick({
       $f = Join-Path $statusD 'status.txt'
       $l = if (Test-Path $f) { (Get-Content $f -ErrorAction SilentlyContinue | Select-Object -First 1) -split '\|', 2 }
       if ($l -and $l.Count -eq 2 -and [int]$l[0] -ge 100) {
-        $script:watching = $false; Set-MiniState "Pronto · aberto $(Get-Elapsed)" '#0F7B0F'; $c.MiniTrack.Visibility = 'Collapsed'; $c.MiniStep.Text = ''; Show-Toast 'Sandbox pronto'
+        $script:watching = $false; Set-MiniState "Pronto · aberto $(Get-Elapsed)" '#0F7B0F'; if ($c.MiniTrack.Visibility -ne 'Collapsed') { $c.MiniTrack.Visibility = 'Collapsed'; $c.MiniStep.Visibility = 'Collapsed'; Fit-Mini }; Show-Toast 'Sandbox pronto'
       } elseif ($l -and $l.Count -eq 2) {
         $pct = [int]$l[0]; $c.MiniStep.Text = $l[1]; Set-MiniState "Preparando · $pct%" '#9D5D00'
         $tw = $c.MiniTrack.ActualWidth; if ($tw -gt 0) { Anim $c.MiniFill ([Windows.FrameworkElement]::WidthProperty) ($tw * $pct / 100) 500 }
       } elseif ($open) { Set-MiniState 'Abrindo o Windows lá dentro...' '#9D5D00' }
     } elseif ($open) {
-      Set-MiniState "Pronto · aberto $(Get-Elapsed)" '#0F7B0F'; $c.MiniTrack.Visibility = 'Collapsed'; $c.MiniStep.Text = ''
+      Set-MiniState "Pronto · aberto $(Get-Elapsed)" '#0F7B0F'; if ($c.MiniTrack.Visibility -ne 'Collapsed') { $c.MiniTrack.Visibility = 'Collapsed'; $c.MiniStep.Visibility = 'Collapsed'; Fit-Mini }
     }
     # Fechou (ou nunca chegou a abrir depois de 25 s): volta à janela completa
     if (-not $open -and (-not $script:launched -or ((Get-Date) - $script:launched).TotalSeconds -gt 25)) { $script:openedAt = $null; $script:launched = $null; $script:watching = $false; Exit-Mini }
@@ -1254,7 +1261,6 @@ function Start-Sandbox([bool]$prepare = $true) {
     Set-Shown $c.ProgBox $true
     $c.ProgFill.BeginAnimation([Windows.FrameworkElement]::WidthProperty, $null); $c.ProgFill.Width = 0; $c.ProgTxt.Text = 'Iniciando o Sandbox...'
   }
-  Show-Toast $(if ($prepare) { 'Abrindo o Sandbox' } else { 'Abrindo o Sandbox sem preparar' }) ([char]0xE768) $T.Acc
 }
 $c.BGo.Add_Click({ if (Test-Open) { Close-SandboxAsk } else { Start-Sandbox $true } })
 
