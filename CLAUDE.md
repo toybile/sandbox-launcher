@@ -33,3 +33,10 @@ Lançador do Windows Sandbox em PowerShell + WPF (Windows 11). Repositório priv
 - Testes: variável `SANDBOX_UI_TEST` aponta para um script que roda no lugar de `ShowDialog` (permite testar sem mexer na tela do usuário).
 
 - Defender não entra no % de isolamento (não é passagem): aparece à parte em "Proteção dentro do Sandbox", amarelo só se desligado com alguma passagem aberta. Pesos: internet 3, pasta gravável 3 (só leitura 1), copiar 1, vídeo 1; máximo 8. Níveis prontos não mexem no Defender.
+
+## Para o usuário comum (nov/2026)
+
+- Antes de abrir, `Get-SandboxProblem` detecta Windows Home, Sandbox desligado ou virtualização desligada (`HypervisorPresent`) e `Show-SandboxProblem` explica o que fazer; no caso desligado, oferece ativar (UAC).
+- Instalador e desinstalador falam no idioma do Windows, lendo `idiomas.tsv` (`\n` nas linhas vira quebra de linha), e tiram a marca de download dos arquivos copiados (`Unblock-File`).
+- README traz capturas em `docs/`, checagem da edição antes de baixar, o aviso do SmartScreen e uma seção "É seguro?".
+- Assinatura de código ainda não existe (custa dinheiro); o README explica o aviso.
