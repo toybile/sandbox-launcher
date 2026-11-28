@@ -1383,7 +1383,6 @@ function Update-Ui {
   if ($sh) { $risk += $(if ($sRO.IsChecked) { 1 } else { 3 }) }
   if ($sClip.IsChecked) { $risk += 1 }
   if ($sGpu.IsChecked) { $risk += 1 }
-  if ($sDef.IsChecked) { $risk += 1 }
   if ($risk -le 1) { $lv = 'Isolamento alto'; $col = '#0F7B0F'; $ico = [char]0xEA18 }
   elseif ($risk -le 4) { $lv = 'Isolamento médio'; $col = '#9D5D00'; $ico = [char]0xE7BA }
   else { $lv = 'Isolamento baixo'; $col = '#C42B1C'; $ico = [char]0xE783 }
@@ -1732,9 +1731,6 @@ function Get-IsoItems {
     @{ sw = $sGpu; on = [bool]$sGpu.IsChecked; w = 1; t = 'Placa de vídeo'
        r = 'O Sandbox conversa direto com o driver da placa; uma falha nele é um caminho raro, mas possível, para escapar.'
        u = 'Vídeos, sites pesados e jogos mais fluidos.' }
-    @{ sw = $sDef; on = [bool]$sDef.IsChecked; w = 1; t = 'Antivírus (Defender)'
-       r = 'Arquivos maliciosos rodam lá dentro sem nenhum aviso.'
-       u = 'Instalação mais rápida e testar arquivos que o Defender bloquearia.' }
   )
 }
 function Get-IsoColor($x) {
@@ -1744,13 +1740,13 @@ function Get-IsoColor($x) {
 # Níveis prontos: [internet, pasta, só leitura, copiar, vídeo, Defender desligado]
 $isoLevels = [ordered]@{ 'Máximo' = @($false, $false, $true, $false, $false, $false); 'Equilibrado' = @($true, $true, $true, $false, $false, $false); 'Prático' = @($true, $true, $false, $true, $true, $false) }
 function Set-IsoLevel($k) {
-  $v = $isoLevels[$k]; $sNet.IsChecked = $v[0]; $sShare.IsChecked = $v[1]; $sRO.IsChecked = $v[2]; $sClip.IsChecked = $v[3]; $sGpu.IsChecked = $v[4]; $sDef.IsChecked = $v[5]
+  $v = $isoLevels[$k]; $sNet.IsChecked = $v[0]; $sShare.IsChecked = $v[1]; $sRO.IsChecked = $v[2]; $sClip.IsChecked = $v[3]; $sGpu.IsChecked = $v[4]
   Update-Ui; Show-IsoInfo
 }
-function Get-IsoLevel { foreach ($k in $isoLevels.Keys) { $v = $isoLevels[$k]; if ([bool]$sNet.IsChecked -eq $v[0] -and [bool]$sShare.IsChecked -eq $v[1] -and ((-not $v[1]) -or [bool]$sRO.IsChecked -eq $v[2]) -and [bool]$sClip.IsChecked -eq $v[3] -and [bool]$sGpu.IsChecked -eq $v[4] -and [bool]$sDef.IsChecked -eq $v[5]) { return $k } }; $null }
+function Get-IsoLevel { foreach ($k in $isoLevels.Keys) { $v = $isoLevels[$k]; if ([bool]$sNet.IsChecked -eq $v[0] -and [bool]$sShare.IsChecked -eq $v[1] -and ((-not $v[1]) -or [bool]$sRO.IsChecked -eq $v[2]) -and [bool]$sClip.IsChecked -eq $v[3] -and [bool]$sGpu.IsChecked -eq $v[4]) { return $k } }; $null }
 function New-Txt($t, $size = 12, $col = $null, $wrap = $true) { $x = New-Object Windows.Controls.TextBlock; $x.Text = (Tr $t); $x.FontSize = $size; if ($col) { $x.Foreground = Br $col }; if ($wrap) { $x.TextWrapping = 'Wrap' }; $x }
 function Show-IsoInfo {
-  $items = Get-IsoItems; $max = 9
+  $items = Get-IsoItems; $max = 8
   $risk = 0; foreach ($x in $items) { if ($x.on) { $risk += $x.w } }; $risk = [math]::Min($max, $risk)
   $pct = [int][math]::Round(100 - $risk / $max * 100)
   $sp = New-Object Windows.Controls.StackPanel
@@ -1780,7 +1776,7 @@ function Show-IsoInfo {
   $ll = New-Txt 'Nível pronto:' 12 $null $false; $ll.VerticalAlignment = 'Center'; $ll.Margin = '0,0,10,0'; [Windows.Controls.DockPanel]::SetDock($ll, 'Left'); [void]$lv.Children.Add($ll)
   $cur = Get-IsoLevel
   $lvp = New-Object Windows.Controls.StackPanel; $lvp.Orientation = 'Horizontal'
-  $lvDesc = @{ 'Máximo' = 'Tudo desligado: ideal para arquivos suspeitos'; 'Equilibrado' = 'Internet e pasta só leitura'; 'Prático' = 'Tudo ligado menos o Defender' }
+  $lvDesc = @{ 'Máximo' = 'Tudo desligado: ideal para arquivos suspeitos'; 'Equilibrado' = 'Internet e pasta só leitura'; 'Prático' = 'Todas as passagens abertas' }
   foreach ($k in $isoLevels.Keys) {
     $b = New-Object Windows.Controls.Border; $b.CornerRadius = 14; $b.Padding = '12,4'; $b.Margin = '0,0,6,0'; $b.Cursor = 'Hand'; $b.Tag = $k; $b.ToolTip = (Tr $lvDesc[$k])
     $on = ($cur -eq $k); $b.Background = Br $(if ($on) { $T.Acc } else { $T.Seg })
@@ -1799,8 +1795,8 @@ function Show-IsoInfo {
     $go = New-Txt 'Fazer isso' 12 $T.Acc $false; $go.Cursor = 'Hand'; $go.TextDecorations = [Windows.TextDecorations]::Underline; $go.VerticalAlignment = 'Center'; $go.Margin = '10,0,0,0'
     $go.Tag = @($top | ForEach-Object { $_.sw }); $go.Add_MouseLeftButtonUp({ param($x) foreach ($s in $x.Tag) { $s.IsChecked = $false }; Update-Ui; Show-IsoInfo })
     [Windows.Controls.DockPanel]::SetDock($go, 'Right'); [void]$td.Children.Add($go)
-    $names = (@($top | Where-Object { $_.sw -ne $sDef }) | ForEach-Object { Tr $_.t }) -join (' ' + (Tr 'e') + ' ')
-    $tt = New-Object Windows.Controls.TextBlock; $tt.TextWrapping = 'Wrap'; $tt.FontSize = 12; $tt.Text = $(if ($names) { (Tr 'Para testar um arquivo suspeito, desligue:') + ' ' + $names + '.' } else { Tr 'Para testar um arquivo suspeito:' }); if (@($top | Where-Object { $_.sw -eq $sDef }).Count) { $tt.Text += ' ' + (Tr 'Reative o antivírus.') }
+    $names = ($top | ForEach-Object { Tr $_.t }) -join (' ' + (Tr 'e') + ' ')
+    $tt = New-Object Windows.Controls.TextBlock; $tt.TextWrapping = 'Wrap'; $tt.FontSize = 12; $tt.Text = (Tr 'Para testar um arquivo suspeito, desligue:') + ' ' + $names + '.'
     [void]$td.Children.Add($tt); $tip.Child = $td; [void]$sp.Children.Add($tip)
   }
   # 85 + 88: lista num cartão, no estilo das outras opções: ícone, nome, estado, ⓘ e chave
@@ -1825,7 +1821,6 @@ function Show-IsoInfo {
     $ts = New-Object Windows.Controls.StackPanel; $ts.VerticalAlignment = 'Center'
     [void]$ts.Children.Add((New-Txt $x.t 13 $null $false))
     $state = $(if (-not $x.on) { 'Passagem fechada' } elseif ($x.w -ge 3) { 'Abre muito' } else { 'Abre pouco' })
-    if ($x.sw -eq $sDef) { $state = $(if ($x.on) { 'Desativado no Sandbox · abre pouco' } else { 'Ativo · protegendo' }) }
     if ($x.sw -eq $sShare -and $x.on) { $state = $(if ($sRO.IsChecked) { 'Só leitura · abre pouco' } else { 'Gravável · abre muito' }) }
     $st = New-Object Windows.Controls.StackPanel; $st.Orientation = 'Horizontal'
     $dot = New-Object Windows.Controls.Border; $dot.Width = 6; $dot.Height = 6; $dot.CornerRadius = 3; $dot.Background = Br $col; $dot.Margin = '0,1,6,0'; $dot.VerticalAlignment = 'Center'; [void]$st.Children.Add($dot)
@@ -1835,6 +1830,22 @@ function Show-IsoInfo {
     [void]$list.Children.Add($row)
   }
   [void]$sp.Children.Add($card)
+  # Defender: não é passagem; protege só o lado de dentro e só pesa junto com passagens abertas
+  $open = @($items | Where-Object { $_.on }).Count; $defOff = [bool]$sDef.IsChecked
+  $dc = Col $(if ($defOff -and $open) { if ($dark) { '#FCE100' } else { '#9D5D00' } } elseif ($dark) { '#6CCB5F' } else { '#0F7B0F' })
+  $dTit = New-Txt 'Proteção dentro do Sandbox' 12 $T.Sub $false; $dTit.Margin = '2,14,0,6'
+  $dCard = New-Object Windows.Controls.Border; $dCard.CornerRadius = 8; $dCard.BorderThickness = 1; $dCard.BorderBrush = Br $T.Line; $dCard.Padding = '12,9'; $dCard.Cursor = 'Hand'
+  $dCard.Background = $(if ($defOff -and $open) { New-Object Windows.Media.SolidColorBrush ([Windows.Media.Color]::FromArgb(0x1A, $dc.R, $dc.G, $dc.B)) } else { Br $T.Card })
+  $ddp = New-Object Windows.Controls.DockPanel
+  $dic = New-Object Windows.Controls.TextBlock; $dic.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $dic.Text = [char]0xE83D; $dic.FontSize = 16; $dic.Width = 32; $dic.VerticalAlignment = 'Center'; $dic.Foreground = New-Object Windows.Media.SolidColorBrush $dc
+  [Windows.Controls.DockPanel]::SetDock($dic, 'Left'); [void]$ddp.Children.Add($dic)
+  $dsw = New-Sw; $dsw.IsChecked = -not $defOff; $dsw.IsHitTestVisible = $false; $dsw.VerticalAlignment = 'Center'; $dsw.Margin = '10,0,0,0'; [Windows.Controls.DockPanel]::SetDock($dsw, 'Right'); [void]$ddp.Children.Add($dsw)
+  $dts = New-Object Windows.Controls.StackPanel; $dts.VerticalAlignment = 'Center'
+  [void]$dts.Children.Add((New-Txt $(if ($defOff) { 'Antivírus (Defender) desativado' } else { 'Antivírus (Defender) ativo' }) 13 $null $false))
+  $dMsg = $(if (-not $defOff) { 'Barra arquivos maliciosos lá dentro. Não muda o isolamento.' } elseif ($open) { 'Um vírus lá dentro roda livre e pode usar as passagens abertas acima para chegar ao seu PC.' } else { 'Um vírus lá dentro roda livre, mas sem passagens abertas não alcança o seu PC e some ao fechar.' })
+  [void]$dts.Children.Add((New-Txt $dMsg 11 $T.Sub)); [void]$ddp.Children.Add($dts); $dCard.Child = $ddp
+  $dCard.Add_MouseLeftButtonUp({ $sDef.IsChecked = -not $sDef.IsChecked; Update-Ui; Show-IsoInfo })
+  [void]$sp.Children.Add($dTit); [void]$sp.Children.Add($dCard)
   $hint = New-Txt 'Toque numa linha para ligar ou desligar. O ⓘ explica o risco e para que serve.' 11 $T.Sub; $hint.Margin = '2,8,0,0'; [void]$sp.Children.Add($hint)
   if ($script:dlgOpen) { $c.DlgTitle.Text = $shTxt.Text; $c.DlgContent.Content = $sp }
   else { Show-Dlg $shTxt.Text $sp 'Entendi' { Close-Dlg } $false $true }

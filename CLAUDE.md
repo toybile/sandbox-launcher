@@ -31,3 +31,5 @@ Lançador do Windows Sandbox em PowerShell + WPF (Windows 11). Repositório priv
 - Medidor de isolamento é clicável: abre a caixa central (sem Cancelar) listando cada opção, como está e o que ela abre entre o Sandbox e o PC.
 - Modo portátil: `portatil.txt` ao lado do script guarda os dados na própria pasta (usado na cópia pessoal do usuário).
 - Testes: variável `SANDBOX_UI_TEST` aponta para um script que roda no lugar de `ShowDialog` (permite testar sem mexer na tela do usuário).
+
+- Defender não entra no % de isolamento (não é passagem): aparece à parte em "Proteção dentro do Sandbox", amarelo só se desligado com alguma passagem aberta. Pesos: internet 3, pasta gravável 3 (só leitura 1), copiar 1, vídeo 1; máximo 8. Níveis prontos não mexem no Defender.
