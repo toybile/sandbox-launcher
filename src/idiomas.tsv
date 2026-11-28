@@ -192,3 +192,17 @@ Desligado: o Defender continua protegendo lá dentro.	Off: Defender keeps protec
 #rx ^Do winget: (.+)$	From winget: $1	De winget: $1	Depuis winget : $1	Von winget: $1	Da winget: $1
 Botão direito: tirar da lista	Right-click: remove from list	Clic derecho: quitar de la lista	Clic droit : retirer de la liste	Rechtsklick: aus Liste entfernen	Clic destro: togli dalla lista
 #rx ^(.+) \(botão direito: opções\)$	$1 (right-click: options)	$1 (clic derecho: opciones)	$1 (clic droit : options)	$1 (Rechtsklick: Optionen)	$1 (clic destro: opzioni)
+Sugestões	Suggestions	Sugerencias	Suggestions	Vorschläge	Suggerimenti
+Adicionar à lista	Add to the list	Añadir a la lista	Ajouter à la liste	Zur Liste hinzufügen	Aggiungi alla lista
++ Adicionar	+ Add	+ Añadir	+ Ajouter	+ Hinzufügen	+ Aggiungi
+Do seu PC	From your PC	De tu PC	De votre PC	Von deinem PC	Dal tuo PC
+adicione os seus	add your own	añade los tuyos	ajoutez les vôtres	eigene hinzufügen	aggiungi i tuoi
+Nenhum app ligado	No apps on	Ninguna app activada	Aucune appli activée	Keine App aktiv	Nessuna app attiva
+Tempo estimado para instalar lá dentro	Estimated time to install inside	Tiempo estimado de instalación dentro	Temps estimé d’installation à l’intérieur	Geschätzte Installationszeit darin	Tempo stimato di installazione dentro
+Estável	Stable	Estable	Stable	Stabil	Stabile
+#rx ^\+ (.+)$	+ $1	+ $1	+ $1	+ $1	+ $1
+#rx ^(\d+) para o Sandbox$	$1 going to the Sandbox	$1 al Sandbox	$1 vers la Sandbox	$1 in die Sandbox	$1 nella Sandbox
+#rx ^preparo ~(.+)$	setup ~$1	preparación ~$1	préparation ~$1	Vorbereitung ~$1	preparazione ~$1
+#rx ^(\d+) ligados?$	$1 on	$1 activadas	$1 activées	$1 aktiv	$1 attive
+#rx ^Mostrar outros (\d+) resultados$	Show $1 more results	Mostrar otros $1 resultados	Afficher $1 autres résultats	$1 weitere Ergebnisse	Mostra altri $1 risultati
+#rx ^Do winget: (\S+) \(botão direito: tirar da lista\)$	From winget: $1 (right-click: remove from list)	De winget: $1 (clic derecho: quitar)	Depuis winget : $1 (clic droit : retirer)	Von winget: $1 (Rechtsklick: entfernen)	Da winget: $1 (clic destro: togli)
