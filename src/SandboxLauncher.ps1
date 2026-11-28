@@ -1460,17 +1460,28 @@ $c.BGo.Add_MouseEnter({ if ($c.BGo.IsEnabled) { Anim $c.GlowBd $OP 0.55 220 } })
 $c.BGo.Add_MouseLeave({ Anim $c.GlowBd $OP 0 300 })
 
 # Rolagem suave e barra que some
-$script:target = 0; $script:animScroll = $false
+# Rolagem com inércia e aceleração: cada giro dá um empurrão; giros seguidos aceleram; o atrito freia aos poucos
+$script:vel = 0.0; $script:animScroll = $false; $script:lastWheel = [DateTime]::MinValue; $script:accel = 1.0
+$scrollClock = [Diagnostics.Stopwatch]::StartNew(); $script:lastFrame = 0.0
 $c.SV.Add_PreviewMouseWheel({ param($s, $e)
-  if (-not $script:animScroll) { $script:target = $c.SV.VerticalOffset }
-  $script:target = [math]::Max(0, [math]::Min($c.SV.ScrollableHeight, $script:target - $e.Delta * 0.9))
-  $script:animScroll = $true; $e.Handled = $true
+  $now = [DateTime]::Now; $gap = ($now - $script:lastWheel).TotalMilliseconds; $script:lastWheel = $now
+  # mesma direção e giro rápido: acelera até 3,5x; pausa ou troca de direção: volta ao normal
+  if ($gap -lt 160 -and [math]::Sign($script:vel) -eq [math]::Sign(-$e.Delta)) { $script:accel = [math]::Min(3.5, $script:accel * 1.35) } else { $script:accel = 1.0; if ([math]::Sign($script:vel) -ne [math]::Sign(-$e.Delta)) { $script:vel = 0 } }
+  $script:vel += -$e.Delta * 4.4 * $script:accel
+  if (-not $script:animScroll) { $script:lastFrame = $scrollClock.Elapsed.TotalSeconds; $script:animScroll = $true; [Windows.Media.CompositionTarget]::add_Rendering($scrollTick) }
+  $e.Handled = $true
 })
-[Windows.Media.CompositionTarget]::add_Rendering({
+# O quadro a quadro só fica ligado enquanto rola (ligado o tempo todo, o PowerShell roda 60 vezes por segundo à toa)
+$scrollTick = [EventHandler]{
   if (-not $script:animScroll) { return }
-  $cur = $c.SV.VerticalOffset; $d = $script:target - $cur
-  if ([math]::Abs($d) -lt 0.5) { $c.SV.ScrollToVerticalOffset($script:target); $script:animScroll = $false } else { $c.SV.ScrollToVerticalOffset($cur + $d * 0.16) }
-})
+  $t = $scrollClock.Elapsed.TotalSeconds; $dt = [math]::Min(0.05, $t - $script:lastFrame); $script:lastFrame = $t
+  if ($dt -le 0) { return }
+  $sv = $c.SV; $off = $sv.VerticalOffset + $script:vel * $dt
+  if ($off -le 0 -or $off -ge $sv.ScrollableHeight) { $off = [math]::Max(0, [math]::Min($sv.ScrollableHeight, $off)); $script:vel = 0 }
+  $sv.ScrollToVerticalOffset($off)
+  $script:vel *= [math]::Exp(-5.5 * $dt)
+  if ([math]::Abs($script:vel) -lt 12) { $script:vel = 0; $script:animScroll = $false; [Windows.Media.CompositionTarget]::remove_Rendering($scrollTick) }
+}
 $hideBar = New-Object Windows.Threading.DispatcherTimer; $hideBar.Interval = [TimeSpan]::FromMilliseconds(900)
 $hideBar.Add_Tick({
   $hideBar.Stop()
@@ -1782,11 +1793,14 @@ function Set-Lang($code) {
   $script:lang = $code; try { [IO.File]::WriteAllText($langF, $code) } catch {}
   Load-Lang; $blTxt.Text = (Get-LangCode).ToUpper(); Update-LangBtn; $script:trOn = $true; Tr-Now; $script:trOn = [bool]$script:tr.Count
 }
-foreach ($fn in 'Show-Sheet', 'Show-Dlg', 'Show-Toast', 'Fill-Presets', 'Render-PcApps', 'Update-Ui', 'Set-GoState', 'Set-MiniState', 'Enter-Mini') {
+# Depois de cada função que cria texto, traduz só a parte da janela que ela mexe (a janela inteira leva ~60 ms e travava)
+$trArea = [ordered]@{ 'Show-Sheet' = '$c.Sheet'; 'Show-Dlg' = '$c.Dlg'; 'Show-Toast' = '$c.Toast'; 'Fill-Presets' = '$sP.Sec'; 'Render-PcApps' = '$sAp.Sec'; 'Update-Ui' = '$c.Body'; 'Set-GoState' = '$c.Foot'; 'Set-MiniState' = '$c.Mini'; 'Enter-Mini' = '$c.Mini' }
+foreach ($fn in @($trArea.Keys)) {
   Set-Variable "trOrig_$($fn.Replace('-', ''))" (Get-Item "function:$fn").ScriptBlock -Scope Script
-  Set-Item "function:script:$fn" ([scriptblock]::Create("`$r = & `$script:trOrig_$($fn.Replace('-', '')) @args; Tr-Now; `$r"))
+  Set-Item "function:script:$fn" ([scriptblock]::Create("`$r = & `$script:trOrig_$($fn.Replace('-', '')) @args; if (`$script:trOn) { Tr-Tree $($trArea[$fn]); if ('$fn' -eq 'Update-Ui') { Tr-Tree `$c.Foot } }; `$r"))
 }
-$trTimer = New-Object Windows.Threading.DispatcherTimer; $trTimer.Interval = [TimeSpan]::FromMilliseconds(300); $trTimer.Add_Tick({ Tr-Now }); $trTimer.Start()
+# Passada de reserva (textos trocados fora das funções acima); rara e nunca durante a rolagem, para não travar
+$trTimer = New-Object Windows.Threading.DispatcherTimer; $trTimer.Interval = [TimeSpan]::FromSeconds(6); $trTimer.Add_Tick({ if ($script:trOn -and -not $script:animScroll -and -not $w.IsMouseOver) { Tr-Now } }); $trTimer.Start()
 
 # Início: última escolha
 Fill-Presets
