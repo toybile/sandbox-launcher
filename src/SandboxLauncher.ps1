@@ -292,6 +292,41 @@ $c = @{}; $xaml.SelectNodes('//*[@*[local-name()="Name"]]') | ForEach-Object { $
 # Utilitários
 function Col($hex) { [Windows.Media.ColorConverter]::ConvertFromString($hex) }
 function Br($hex) { New-Object Windows.Media.SolidColorBrush (Col $hex) }
+# Idiomas: a interface é escrita em português; uma passada pela árvore troca os textos pelo idioma escolhido (idiomas.tsv)
+$langF = "$dataDir\idioma.txt"
+$langs = [ordered]@{ pt = 'Português'; en = 'English'; es = 'Español'; fr = 'Français'; de = 'Deutsch'; it = 'Italiano' }
+$script:lang = $(if (Test-Path $langF) { ([IO.File]::ReadAllText($langF)).Trim() } else { 'sistema' })
+function Get-LangCode { if ($script:lang -ne 'sistema') { return $script:lang }; $k = [Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName; if ($langs.Contains($k)) { $k } else { 'en' } }
+$script:tr = @{}; $script:trRx = @()
+function Load-Lang {
+  $script:tr = New-Object "Collections.Generic.Dictionary[string,string]"; $script:trRx = @(); $code = Get-LangCode; if ($code -eq 'pt') { return }
+  $col = [array]::IndexOf(@('en', 'es', 'fr', 'de', 'it'), $code) + 1; $f = Join-Path $cfgDir 'idiomas.tsv'
+  if ($col -lt 1 -or -not (Test-Path $f)) { return }
+  foreach ($ln in [IO.File]::ReadAllLines($f, [Text.Encoding]::UTF8)) { $p = $ln.Split("`t"); if ($p.Count -lt 6) { continue }
+    if ($p[0].StartsWith('#rx ')) { $script:trRx += , @($p[0].Substring(4), $p[$col]) } else { $script:tr[$p[0]] = $p[$col] } }
+}
+function Tr([string]$s) {
+  if (-not $s -or -not $script:tr.Count) { return $s }
+  if ($script:tr.ContainsKey($s)) { return $script:tr[$s] }
+  if ($s.Contains(' · ')) { return ((($s -split ' · ') | ForEach-Object { Tr $_ }) -join ' · ') }
+  foreach ($r in $script:trRx) { if ($s -cmatch $r[0]) { $m = $matches; $o = $r[1]
+      for ($i = $m.Count - 1; $i -ge 1; $i--) { $v = $m[$i]; if ($v.Contains(' · ')) { $v = Tr $v }; $o = $o.Replace("`$$i", $v) }; return $o } }
+  $s
+}
+# Guarda o original de cada texto trocado, para poder voltar ao português ou mudar de idioma sem reabrir
+$script:trT = @{}; $script:trC = @{}; $script:trTip = @{}
+function Tr-Val($map, $el, $cur) { $src = $cur; $e = $map[$el]; if ($e -and $e[1] -ceq $cur) { $src = $e[0] }; $n = Tr $src; if ($n -cne $cur) { $map[$el] = @($src, $n) }; $n }
+function Tr-Tree($el) {
+  if ($el -is [Windows.Controls.TextBox]) { return }
+  if ($el -is [Windows.Controls.TextBlock]) { $o = $el.Text; if ($o) { $n = Tr-Val $script:trT $el $o; if ($n -cne $o) { $el.Text = $n } } }
+  elseif ($el -is [Windows.Controls.ContentControl] -and $el.Content -is [string]) { $o = $el.Content; $n = Tr-Val $script:trC $el $o; if ($n -cne $o) { $el.Content = $n } }
+  if ($el -is [Windows.FrameworkElement] -and $el.ToolTip -is [string]) { $o = $el.ToolTip; $n = Tr-Val $script:trTip $el $o; if ($n -cne $o) { $el.ToolTip = $n } }
+  if ($el -is [Windows.Controls.TextBlock]) { return }
+  foreach ($ch in [Windows.LogicalTreeHelper]::GetChildren($el)) { if ($ch -is [Windows.DependencyObject]) { Tr-Tree $ch } }
+}
+$script:trOn = $false
+function Tr-Now { if ($script:trOn) { Tr-Tree $w } }
+Load-Lang
 $ez = New-Object Windows.Media.Animation.CubicEase; $ez.EasingMode = 'EaseOut'
 function Anim($target, $prop, $to, $ms = 220, $from = $null, $begin = 0) {
   $a = New-Object Windows.Media.Animation.DoubleAnimation
@@ -396,7 +431,16 @@ $shIco = New-Object Windows.Controls.TextBlock; $shIco.FontFamily = 'Segoe Fluen
 $shTxt = New-Object Windows.Controls.TextBlock; $shTxt.FontSize = 14; $shTxt.FontWeight = 'SemiBold'; $shTxt.Margin = '7,0,0,0'; $shTxt.VerticalAlignment = 'Center'; $shTxt.Foreground = Br '#0F7B0F'
 [void]$shSp.Children.Add($shIco); [void]$shSp.Children.Add($shTxt); $shield.Child = $shSp
 $ttl = New-Object Windows.Controls.TextBlock; $ttl.Text = 'Abrir o Sandbox'; $ttl.FontSize = 28; $ttl.FontWeight = 'SemiBold'
-[void]$hdTop.Children.Add($shield); [void]$hdTop.Children.Add($ttl)
+# Idioma: botãozinho discreto ao lado do medidor
+$bLang = New-Object Windows.Controls.Border; $bLang.CornerRadius = 16; $bLang.Padding = '10,7'; $bLang.Margin = '0,0,8,0'; $bLang.VerticalAlignment = 'Center'; $bLang.Cursor = 'Hand'; $bLang.Background = Br '#00000000'; $bLang.ToolTip = 'Idioma'
+[Windows.Controls.DockPanel]::SetDock($bLang, 'Right')
+$blSp = New-Object Windows.Controls.StackPanel; $blSp.Orientation = 'Horizontal'
+$blIco = New-Object Windows.Controls.TextBlock; $blIco.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $blIco.Text = [char]0xE774; $blIco.FontSize = 14; $blIco.VerticalAlignment = 'Center'; $blIco.Foreground = Br $T.Sub
+$blTxt = New-Object Windows.Controls.TextBlock; $blTxt.FontSize = 12; $blTxt.Margin = '6,0,0,0'; $blTxt.VerticalAlignment = 'Center'; $blTxt.Foreground = Br $T.Sub; $blTxt.Text = (Get-LangCode).ToUpper()
+[void]$blSp.Children.Add($blIco); [void]$blSp.Children.Add($blTxt); $bLang.Child = $blSp
+$bLang.Add_MouseEnter({ param($x) CAnim $x.Background $T.Hover 120 }); $bLang.Add_MouseLeave({ param($x) CAnim $x.Background '#00000000' 200 })
+$bLang.Add_MouseLeftButtonUp({ Show-LangMenu })
+[void]$hdTop.Children.Add($shield); [void]$hdTop.Children.Add($bLang); [void]$hdTop.Children.Add($ttl)
 $sub = New-Object Windows.Controls.TextBlock; $sub.Style = $subStyle; $sub.Text = 'Escolha como ele abre. Tudo lá dentro some quando você fecha.'; $sub.Margin = '0,2,0,0'
 [void]$hd.Children.Add($hdTop); [void]$hd.Children.Add($sub)
 [void]$c.Body.Children.Add($hd); [void]$sections.Add($hd)
@@ -407,10 +451,8 @@ $sP.Card.Padding = '14,12'
 # Duas linhas fixas: as prontas em blocos (ícone, nome e resumo) e as suas em etiquetas com contorno, que rolam para o lado
 $rowBuilt = New-Object Windows.Controls.Primitives.UniformGrid; $rowBuilt.Rows = 1
 [void]$sP.Rows.Children.Add($rowBuilt)
-$ruLbl = New-Object Windows.Controls.TextBlock; $ruLbl.Text = 'Suas'; $ruLbl.Style = $subStyle; $ruLbl.Margin = '2,12,0,6'
-[void]$sP.Rows.Children.Add($ruLbl)
 # Suas: grade de 3 colunas como as prontas; cresce para baixo em vez de cortar
-$rowUser = New-Object Windows.Controls.Primitives.UniformGrid; $rowUser.Columns = 3; $userStrip = $rowUser
+$rowUser = New-Object Windows.Controls.Primitives.UniformGrid; $rowUser.Columns = 3; $rowUser.Margin = '0,8,0,0'; $userStrip = $rowUser
 [void]$sP.Rows.Children.Add($rowUser)
 function New-Tile($glyph, $title, $desc, [scriptblock]$click) {
   $bd = New-Object Windows.Controls.Border; $bd.Margin = '0,0,6,0'; $bd.CornerRadius = 8; $bd.BorderThickness = 1
@@ -1363,6 +1405,24 @@ $w.Add_Loaded({
   $timer.Start()
 })
 
+# Menu de idiomas e tradução contínua (textos criados depois, como avisos e menus, também passam)
+function Show-LangMenu {
+  $act = { param($v) Set-Lang $v }
+  $k0 = [Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName; if (-not $langs.Contains($k0)) { $k0 = 'en' }
+  $items = @(@{ g = [char]0xE770; t = 'Sistema'; d = $langs[$k0]; v = 'sistema'; a = $act; k = $(if ($script:lang -eq 'sistema') { [string][char]0x2713 }) })
+  foreach ($k in $langs.Keys) { $items += @{ g = [char]0xE774; t = $langs[$k]; d = $k.ToUpper(); v = $k; a = $act; k = $(if ($script:lang -eq $k) { [string][char]0x2713 }) } }
+  Show-Sheet 'Idioma' $items
+}
+function Set-Lang($code) {
+  $script:lang = $code; try { [IO.File]::WriteAllText($langF, $code) } catch {}
+  Load-Lang; $blTxt.Text = (Get-LangCode).ToUpper(); $script:trOn = $true; Tr-Now; $script:trOn = [bool]$script:tr.Count
+}
+foreach ($fn in 'Show-Sheet', 'Show-Dlg', 'Show-Toast', 'Fill-Presets', 'Render-PcApps', 'Update-Ui', 'Set-GoState', 'Set-MiniState', 'Enter-Mini') {
+  Set-Variable "trOrig_$($fn.Replace('-', ''))" (Get-Item "function:$fn").ScriptBlock -Scope Script
+  Set-Item "function:script:$fn" ([scriptblock]::Create("`$r = & `$script:trOrig_$($fn.Replace('-', '')) @args; Tr-Now; `$r"))
+}
+$trTimer = New-Object Windows.Threading.DispatcherTimer; $trTimer.Interval = [TimeSpan]::FromMilliseconds(300); $trTimer.Add_Tick({ Tr-Now }); $trTimer.Start()
+
 # Início: última escolha
 Fill-Presets
 Render-PcApps; Set-PcOpen $false
@@ -1380,5 +1440,6 @@ $w.Add_PreviewKeyDown({ param($x, $e)
   if ($e.Key -eq 'F2') { Open-Save $pn $false; $e.Handled = $true }
   elseif ($e.Key -eq 'Delete') { Remove-Preset $pn; $e.Handled = $true }
 })
+$script:trOn = [bool]$script:tr.Count; Tr-Now
 if ($env:SANDBOX_UI_TEST) { . $env:SANDBOX_UI_TEST; return }
 [void]$w.ShowDialog()
