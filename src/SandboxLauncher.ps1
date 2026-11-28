@@ -1465,9 +1465,9 @@ $script:vel = 0.0; $script:animScroll = $false; $script:lastWheel = [DateTime]::
 $scrollClock = [Diagnostics.Stopwatch]::StartNew(); $script:lastFrame = 0.0
 $c.SV.Add_PreviewMouseWheel({ param($s, $e)
   $now = [DateTime]::Now; $gap = ($now - $script:lastWheel).TotalMilliseconds; $script:lastWheel = $now
-  # mesma direção e giro rápido: acelera até 3,5x; pausa ou troca de direção: volta ao normal
-  if ($gap -lt 160 -and [math]::Sign($script:vel) -eq [math]::Sign(-$e.Delta)) { $script:accel = [math]::Min(3.5, $script:accel * 1.35) } else { $script:accel = 1.0; if ([math]::Sign($script:vel) -ne [math]::Sign(-$e.Delta)) { $script:vel = 0 } }
-  $script:vel += -$e.Delta * 4.4 * $script:accel
+  # mesma direção e giro rápido: acelera até 2,5x; pausa ou troca de direção: volta ao normal
+  if ($gap -lt 160 -and [math]::Sign($script:vel) -eq [math]::Sign(-$e.Delta)) { $script:accel = [math]::Min(2.5, $script:accel * 1.25) } else { $script:accel = 1.0; if ([math]::Sign($script:vel) -ne [math]::Sign(-$e.Delta)) { $script:vel = 0 } }
+  $script:vel += -$e.Delta * 7.5 * $script:accel
   if (-not $script:animScroll) { $script:lastFrame = $scrollClock.Elapsed.TotalSeconds; $script:animScroll = $true; [Windows.Media.CompositionTarget]::add_Rendering($scrollTick) }
   $e.Handled = $true
 })
@@ -1479,7 +1479,7 @@ $scrollTick = [EventHandler]{
   $sv = $c.SV; $off = $sv.VerticalOffset + $script:vel * $dt
   if ($off -le 0 -or $off -ge $sv.ScrollableHeight) { $off = [math]::Max(0, [math]::Min($sv.ScrollableHeight, $off)); $script:vel = 0 }
   $sv.ScrollToVerticalOffset($off)
-  $script:vel *= [math]::Exp(-5.5 * $dt)
+  $script:vel *= [math]::Exp(-9.5 * $dt)
   if ([math]::Abs($script:vel) -lt 12) { $script:vel = 0; $script:animScroll = $false; [Windows.Media.CompositionTarget]::remove_Rendering($scrollTick) }
 }
 $hideBar = New-Object Windows.Threading.DispatcherTimer; $hideBar.Interval = [TimeSpan]::FromMilliseconds(900)
@@ -1716,17 +1716,17 @@ $w.Add_Loaded({
   $timer.Start()
 })
 
-# Explicação do medidor: para cada opção, como está, o risco que ela traz, para que serve e um botão para trocar ali mesmo
-function Show-IsoInfo {
-  $sh = [bool]$sShare.IsChecked; $ro = [bool]$sRO.IsChecked
-  $f = @(
+# Explicação do medidor: barra do quanto cada opção tira, níveis prontos, dica do que mudar e uma grade com as opções (clique liga/desliga; ⓘ explica)
+function Get-IsoItems {
+  $ro = [bool]$sRO.IsChecked
+  @(
     @{ sw = $sNet; on = [bool]$sNet.IsChecked; w = 3; t = 'Internet'
        r = 'Um programa malicioso lá dentro pode baixar mais coisas, enviar o que você digitar lá e tentar atacar outros aparelhos da sua rede (outros PCs, roteador, impressora).'
        u = 'Navegar, baixar arquivos e instalar os apps da lista (sem ela, nenhum app é baixado).' }
-    @{ sw = $sShare; on = $sh; w = $(if ($ro) { 1 } else { 3 }); t = $(if ($sh -and $ro) { 'Pasta compartilhada (só leitura)' } else { 'Pasta compartilhada' })
+    @{ sw = $sShare; on = [bool]$sShare.IsChecked; w = $(if ($ro) { 1 } else { 3 }); t = 'Pasta compartilhada'
        r = $(if ($ro) { 'Lá dentro dá para ler (e, com internet, enviar) os arquivos dessa pasta, mas não alterar nem apagar.' } else { 'Um programa lá dentro pode apagar, alterar ou sequestrar (criptografar) os arquivos dessa pasta no seu PC.' })
        u = 'Levar arquivos para testar lá dentro e trazer resultados de volta.' }
-    @{ sw = $sClip; on = [bool]$sClip.IsChecked; w = 1; t = 'Copiar e colar com o PC'
+    @{ sw = $sClip; on = [bool]$sClip.IsChecked; w = 1; t = 'Copiar e colar'
        r = 'O que você copiar no PC (senhas, textos) pode ser lido lá dentro, e o que vier de lá pode ser colado no seu PC.'
        u = 'Colar links e textos sem precisar digitar.' }
     @{ sw = $sGpu; on = [bool]$sGpu.IsChecked; w = 1; t = 'Placa de vídeo'
@@ -1736,42 +1736,103 @@ function Show-IsoInfo {
        r = 'Arquivos maliciosos rodam lá dentro sem nenhum aviso.'
        u = 'Instalação mais rápida e testar arquivos que o Defender bloquearia.' }
   )
+}
+function Get-IsoColor($x) {
+  $col = $(if (-not $x.on) { '#0F7B0F' } elseif ($x.w -ge 3) { '#C42B1C' } else { '#9D5D00' })
+  if ($dark) { $col = @{ '#0F7B0F' = '#6CCB5F'; '#9D5D00' = '#FCE100'; '#C42B1C' = '#FF99A4' }[$col] }; $col
+}
+# Níveis prontos: [internet, pasta, só leitura, copiar, vídeo, Defender desligado]
+$isoLevels = [ordered]@{ 'Máximo' = @($false, $false, $true, $false, $false, $false); 'Equilibrado' = @($true, $true, $true, $false, $false, $false); 'Prático' = @($true, $true, $false, $true, $true, $false) }
+function Set-IsoLevel($k) {
+  $v = $isoLevels[$k]; $sNet.IsChecked = $v[0]; $sShare.IsChecked = $v[1]; $sRO.IsChecked = $v[2]; $sClip.IsChecked = $v[3]; $sGpu.IsChecked = $v[4]; $sDef.IsChecked = $v[5]
+  Update-Ui; Show-IsoInfo
+}
+function Get-IsoLevel { foreach ($k in $isoLevels.Keys) { $v = $isoLevels[$k]; if ([bool]$sNet.IsChecked -eq $v[0] -and [bool]$sShare.IsChecked -eq $v[1] -and ((-not $v[1]) -or [bool]$sRO.IsChecked -eq $v[2]) -and [bool]$sClip.IsChecked -eq $v[3] -and [bool]$sGpu.IsChecked -eq $v[4] -and [bool]$sDef.IsChecked -eq $v[5]) { return $k } }; $null }
+function New-Txt($t, $size = 12, $col = $null, $wrap = $true) { $x = New-Object Windows.Controls.TextBlock; $x.Text = (Tr $t); $x.FontSize = $size; if ($col) { $x.Foreground = Br $col }; if ($wrap) { $x.TextWrapping = 'Wrap' }; $x }
+function Show-IsoInfo {
+  $items = Get-IsoItems; $max = 9
+  $risk = 0; foreach ($x in $items) { if ($x.on) { $risk += $x.w } }; $risk = [math]::Min($max, $risk)
+  $pct = [int][math]::Round(100 - $risk / $max * 100)
   $sp = New-Object Windows.Controls.StackPanel
-  $intro = New-Object Windows.Controls.TextBlock; $intro.TextWrapping = 'Wrap'; $intro.Style = $subStyle; $intro.Margin = '0,0,0,12'
-  $intro.Text = 'O Sandbox é um Windows separado: tudo some ao fechar. Cada opção abaixo abre uma passagem entre ele e o seu PC. Ligue só o que for usar.'
-  [void]$sp.Children.Add($intro)
-  foreach ($x in $f) {
-    $col = $(if (-not $x.on) { '#0F7B0F' } elseif ($x.w -ge 3) { '#C42B1C' } else { '#9D5D00' })
-    if ($dark) { $col = @{ '#0F7B0F' = '#6CCB5F'; '#9D5D00' = '#FCE100'; '#C42B1C' = '#FF99A4' }[$col] }
-    $cc = Col $col
-    $card = New-Object Windows.Controls.Border; $card.CornerRadius = 8; $card.Padding = '12,10'; $card.Margin = '0,0,0,8'; $card.BorderThickness = 1
-    $card.BorderBrush = New-Object Windows.Media.SolidColorBrush ([Windows.Media.Color]::FromArgb(0x55, $cc.R, $cc.G, $cc.B)); $card.Background = New-Object Windows.Media.SolidColorBrush ([Windows.Media.Color]::FromArgb(0x14, $cc.R, $cc.G, $cc.B))
-    $in = New-Object Windows.Controls.StackPanel
-    $hd = New-Object Windows.Controls.DockPanel
-    $bt = New-Object Windows.Controls.Button; $bt.Content = $(if ($x.on) { 'Desligar' } else { 'Ligar' }); $bt.Padding = '12,3'; $bt.VerticalAlignment = 'Center'; $bt.Tag = $x.sw
-    $bt.Add_Click({ param($b) $b.Tag.IsChecked = -not $b.Tag.IsChecked; if ($b.Tag -eq $sShare -and $b.Tag.IsChecked) { } ; Update-Ui; Show-IsoInfo })
-    [Windows.Controls.DockPanel]::SetDock($bt, 'Right'); [void]$hd.Children.Add($bt)
-    $ic = New-Object Windows.Controls.TextBlock; $ic.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $ic.FontSize = 15; $ic.Width = 24; $ic.VerticalAlignment = 'Center'
-    $ic.Text = $(if ($x.on) { [char]0xE7BA } else { [char]0xE73E }); $ic.Foreground = Br $col; [Windows.Controls.DockPanel]::SetDock($ic, 'Left'); [void]$hd.Children.Add($ic)
-    $tsp = New-Object Windows.Controls.StackPanel; $tsp.VerticalAlignment = 'Center'
-    $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = $x.t; $t1.FontSize = 13; $t1.FontWeight = 'SemiBold'; [void]$tsp.Children.Add($t1)
-    $st = New-Object Windows.Controls.TextBlock; $st.FontSize = 11; $st.Foreground = Br $col
-    $st.Text = $(if (-not $x.on) { 'Desligada: não abre passagem' } elseif ($x.w -ge 3) { 'Ligada: diminui muito o isolamento' } else { 'Ligada: diminui um pouco o isolamento' }); [void]$tsp.Children.Add($st)
-    [void]$hd.Children.Add($tsp); [void]$in.Children.Add($hd)
-    foreach ($pair in @(@('Risco', $x.r), @('Para que serve', $x.u))) {
-      $tl = New-Object Windows.Controls.TextBlock; $tl.TextWrapping = 'Wrap'; $tl.FontSize = 12; $tl.Margin = '24,6,0,0'
-      $r1 = New-Object Windows.Documents.Run ((Tr $pair[0]) + ': '); $r1.FontWeight = 'SemiBold'; [void]$tl.Inlines.Add($r1)
-      $r2 = New-Object Windows.Documents.Run (Tr $pair[1]); $r2.Foreground = Br $T.Sub; [void]$tl.Inlines.Add($r2)
-      [void]$in.Children.Add($tl)
-    }
-    $card.Child = $in; [void]$sp.Children.Add($card)
+  # 86: barra com o quanto cada opção ligada tira
+  $hd = New-Object Windows.Controls.DockPanel; $hd.Margin = '0,0,0,6'
+  $pt = New-Txt "$pct%" 22 $null $false; $pt.FontWeight = 'SemiBold'; $pt.Margin = '0,0,10,0'; [Windows.Controls.DockPanel]::SetDock($pt, 'Left'); [void]$hd.Children.Add($pt)
+  $hl = New-Txt 'de isolamento. Cada cor é o quanto uma opção ligada tira.' 12 $T.Sub; $hl.VerticalAlignment = 'Center'; [void]$hd.Children.Add($hl)
+  [void]$sp.Children.Add($hd)
+  $bar = New-Object Windows.Controls.Grid; $bar.Height = 10; $bar.Margin = '0,0,0,4'; $bar.ClipToBounds = $true
+  $bg = New-Object Windows.Controls.Border; $bg.CornerRadius = 5; $bg.Background = Br $T.Seg; [void]$bar.Children.Add($bg)
+  $segs = New-Object Windows.Controls.StackPanel; $segs.Orientation = 'Horizontal'; $segs.HorizontalAlignment = 'Right'
+  $leg = New-Object Windows.Controls.WrapPanel; $leg.Margin = '0,2,0,12'
+  $used = 0
+  foreach ($x in $items) {
+    if (-not $x.on) { continue }
+    $wv = [math]::Min($x.w, $max - $used); if ($wv -le 0) { continue }; $used += $wv
+    $sg = New-Object Windows.Controls.Border; $sg.Height = 10; $sg.Width = 0; $sg.Margin = '1,0,0,0'; $sg.Background = Br (Get-IsoColor $x); $sg.ToolTip = (Tr $x.t)
+    $sg.Tag = $wv; [void]$segs.Children.Add($sg)
+    $li = New-Object Windows.Controls.StackPanel; $li.Orientation = 'Horizontal'; $li.Margin = '0,0,12,2'
+    $dot = New-Object Windows.Controls.Border; $dot.Width = 8; $dot.Height = 8; $dot.CornerRadius = 4; $dot.Background = Br (Get-IsoColor $x); $dot.Margin = '0,0,5,0'; $dot.VerticalAlignment = 'Center'; [void]$li.Children.Add($dot)
+    [void]$li.Children.Add((New-Txt "$(Tr $x.t) −$([int][math]::Round($wv / $max * 100))%" 11 $T.Sub $false)); [void]$leg.Children.Add($li)
   }
-  $leg = New-Object Windows.Controls.TextBlock; $leg.Style = $subStyle; $leg.FontSize = 11; $leg.TextWrapping = 'Wrap'; $leg.Margin = '0,4,0,0'
-  $leg.Text = 'Verde: fechada. Amarelo: abre pouco. Vermelho: abre muito. O medidor soma tudo isso.'
+  [void]$bar.Children.Add($segs); [void]$sp.Children.Add($bar)
+  if (-not $leg.Children.Count) { [void]$leg.Children.Add((New-Txt 'Nenhuma passagem aberta: isolamento total.' 11 $T.Sub)) }
   [void]$sp.Children.Add($leg)
-  $sv = New-Object Windows.Controls.ScrollViewer; $sv.MaxHeight = [math]::Max(300, $w.ActualHeight - 230); $sv.VerticalScrollBarVisibility = 'Auto'; $sv.Content = $sp
-  if ($script:dlgOpen) { $c.DlgTitle.Text = $shTxt.Text; $c.DlgContent.Content = $sv; if ($script:trOn) { Tr-Now } }
-  else { Show-Dlg $shTxt.Text $sv 'Entendi' { Close-Dlg } $false $true }
+  # largura das fatias depois de medir a barra
+  $bar.Add_SizeChanged({ param($b) $tot = $b.ActualWidth; foreach ($sg in $b.Children[1].Children) { $sg.Width = [math]::Max(0, $tot * $sg.Tag / 9 - 1) } })
+  # 87: níveis prontos
+  $lv = New-Object Windows.Controls.DockPanel; $lv.Margin = '0,0,0,12'
+  $ll = New-Txt 'Nível pronto:' 12 $null $false; $ll.VerticalAlignment = 'Center'; $ll.Margin = '0,0,10,0'; [Windows.Controls.DockPanel]::SetDock($ll, 'Left'); [void]$lv.Children.Add($ll)
+  $cur = Get-IsoLevel
+  $lvp = New-Object Windows.Controls.StackPanel; $lvp.Orientation = 'Horizontal'
+  $lvDesc = @{ 'Máximo' = 'Tudo desligado: ideal para arquivos suspeitos'; 'Equilibrado' = 'Internet e pasta só leitura'; 'Prático' = 'Tudo ligado menos o Defender' }
+  foreach ($k in $isoLevels.Keys) {
+    $b = New-Object Windows.Controls.Border; $b.CornerRadius = 14; $b.Padding = '12,4'; $b.Margin = '0,0,6,0'; $b.Cursor = 'Hand'; $b.Tag = $k; $b.ToolTip = (Tr $lvDesc[$k])
+    $on = ($cur -eq $k); $b.Background = Br $(if ($on) { $T.Acc } else { $T.Seg })
+    $bt = New-Txt $k 12 $(if ($on) { $T.AccFg } else { $T.Fg }) $false; $b.Child = $bt
+    if (-not $on) { $b.Add_MouseEnter({ param($x) CAnim $x.Background $T.Hover 120 }); $b.Add_MouseLeave({ param($x) CAnim $x.Background $T.Seg 200 }) }
+    $b.Add_MouseLeftButtonUp({ param($x) Set-IsoLevel $x.Tag })
+    [void]$lvp.Children.Add($b)
+  }
+  [void]$lv.Children.Add($lvp); [void]$sp.Children.Add($lv)
+  # 89: dica do que mais pesa agora
+  $top = @($items | Where-Object { $_.on } | Sort-Object { -$_.w } | Select-Object -First 2)
+  if ($top.Count) {
+    $wc = Col $(if ($dark) { '#FCE100' } else { '#9D5D00' })
+    $tip = New-Object Windows.Controls.Border; $tip.CornerRadius = 8; $tip.Padding = '10,8'; $tip.Margin = '0,0,0,12'; $tip.Background = New-Object Windows.Media.SolidColorBrush ([Windows.Media.Color]::FromArgb(0x1F, $wc.R, $wc.G, $wc.B))
+    $td = New-Object Windows.Controls.DockPanel
+    $go = New-Txt 'Fazer isso' 12 $T.Acc $false; $go.Cursor = 'Hand'; $go.TextDecorations = [Windows.TextDecorations]::Underline; $go.VerticalAlignment = 'Center'; $go.Margin = '10,0,0,0'
+    $go.Tag = @($top | ForEach-Object { $_.sw }); $go.Add_MouseLeftButtonUp({ param($x) foreach ($s in $x.Tag) { $s.IsChecked = $false }; Update-Ui; Show-IsoInfo })
+    [Windows.Controls.DockPanel]::SetDock($go, 'Right'); [void]$td.Children.Add($go)
+    $names = ($top | ForEach-Object { Tr $_.t }) -join (' ' + (Tr 'e') + ' ')
+    $tt = New-Object Windows.Controls.TextBlock; $tt.TextWrapping = 'Wrap'; $tt.FontSize = 12; $tt.Text = (Tr 'Para testar um arquivo suspeito, desligue:') + ' ' + $names + '.'
+    [void]$td.Children.Add($tt); $tip.Child = $td; [void]$sp.Children.Add($tip)
+  }
+  # 85 + 88: grade de blocos; clique liga/desliga; ⓘ mostra risco e utilidade
+  $grid = New-Object Windows.Controls.Primitives.UniformGrid; $grid.Columns = 2
+  foreach ($x in $items) {
+    $col = Get-IsoColor $x; $cc = Col $col
+    $blk = New-Object Windows.Controls.Border; $blk.CornerRadius = 8; $blk.Margin = '0,0,6,6'; $blk.Background = Br $T.Seg; $blk.Cursor = 'Hand'; $blk.Tag = $x.sw; $blk.ClipToBounds = $true
+    $in = New-Object Windows.Controls.DockPanel
+    $stripe = New-Object Windows.Controls.Border; $stripe.Height = 3; $stripe.Background = Br $col; [Windows.Controls.DockPanel]::SetDock($stripe, 'Top'); [void]$in.Children.Add($stripe)
+    $body = New-Object Windows.Controls.DockPanel; $body.Margin = '10,8,8,9'
+    $info = New-Object Windows.Controls.TextBlock; $info.Text = [char]0x24D8; $info.FontSize = 14; $info.Foreground = Br $T.Sub; $info.VerticalAlignment = 'Top'; $info.Cursor = 'Help'
+    $tipSp = New-Object Windows.Controls.StackPanel; $tipSp.MaxWidth = 280
+    foreach ($pair in @(@('Risco', $x.r), @('Para que serve', $x.u))) { $tl = New-Object Windows.Controls.TextBlock; $tl.TextWrapping = 'Wrap'; $tl.Margin = '0,2,0,2'; $r1 = New-Object Windows.Documents.Run ((Tr $pair[0]) + ': '); $r1.FontWeight = 'SemiBold'; [void]$tl.Inlines.Add($r1); [void]$tl.Inlines.Add((New-Object Windows.Documents.Run (Tr $pair[1]))); [void]$tipSp.Children.Add($tl) }
+    $info.ToolTip = $tipSp; [Windows.Controls.ToolTipService]::SetInitialShowDelay($info, 100); [Windows.Controls.ToolTipService]::SetShowDuration($info, 60000)
+    [Windows.Controls.DockPanel]::SetDock($info, 'Right'); [void]$body.Children.Add($info)
+    $ts = New-Object Windows.Controls.StackPanel
+    $n1 = New-Txt $x.t 13 $null $false; $n1.FontWeight = 'SemiBold'; [void]$ts.Children.Add($n1)
+    $state = $(if (-not $x.on) { 'Passagem fechada' } elseif ($x.w -ge 3) { 'Abre muito' } else { 'Abre pouco' })
+    if ($x.sw -eq $sShare -and $x.on) { $state = $(if ($sRO.IsChecked) { 'Só leitura · abre pouco' } else { 'Gravável · abre muito' }) }
+    [void]$ts.Children.Add((New-Txt $state 11 $col $false))
+    [void]$body.Children.Add($ts); [void]$in.Children.Add($body); $blk.Child = $in
+    $blk.Add_MouseEnter({ param($b) CAnim $b.Background $T.Hover 120 }); $blk.Add_MouseLeave({ param($b) CAnim $b.Background $T.Seg 200 })
+    $blk.Add_MouseLeftButtonUp({ param($b) $b.Tag.IsChecked = -not $b.Tag.IsChecked; Update-Ui; Show-IsoInfo })
+    [void]$grid.Children.Add($blk)
+  }
+  [void]$sp.Children.Add($grid)
+  $hint = New-Txt 'Clique num bloco para ligar ou desligar. Passe o mouse no ⓘ para ver o risco e para que serve.' 11 $T.Sub; $hint.Margin = '0,4,0,0'; [void]$sp.Children.Add($hint)
+  if ($script:dlgOpen) { $c.DlgTitle.Text = $shTxt.Text; $c.DlgContent.Content = $sp }
+  else { Show-Dlg $shTxt.Text $sp 'Entendi' { Close-Dlg } $false $true }
 }
 
 # Menu de idiomas e tradução contínua (textos criados depois, como avisos e menus, também passam)
