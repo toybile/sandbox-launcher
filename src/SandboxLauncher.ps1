@@ -186,7 +186,36 @@ $iconF = Join-Path $cfgDir 'icone.ico'
       </StackPanel>
     </Border>
 
-    <Border Grid.Row="2" Background="$($T.Foot)" BorderBrush="$($T.Line)" BorderThickness="0,1,0,0" Padding="24,14">
+    <!-- Modo compacto: só o essencial enquanto o Sandbox prepara ou está aberto -->
+    <Grid x:Name="Mini" Grid.Row="1" Grid.RowSpan="2" Visibility="Collapsed" Opacity="0" Margin="24,4,24,20">
+      <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <StackPanel VerticalAlignment="Center">
+        <StackPanel Orientation="Horizontal">
+          <Border Width="44" Height="44" CornerRadius="10" Background="$($T.Seg)">
+            <TextBlock x:Name="MiniIco" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="20" Foreground="$($T.Acc)" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+            <TextBlock x:Name="MiniName" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="250"/>
+            <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+              <Ellipse x:Name="MiniDot" Width="8" Height="8" Fill="#9D5D00" VerticalAlignment="Center" Margin="0,0,6,0"/>
+              <TextBlock x:Name="MiniState" Style="{StaticResource Sub}" FontSize="12"/>
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
+        <Border x:Name="MiniTrack" Height="4" CornerRadius="2" Background="$($T.Line)" Margin="0,16,0,0">
+          <Border x:Name="MiniFill" HorizontalAlignment="Left" Width="0" CornerRadius="2" Background="$($T.Acc)"/>
+        </Border>
+        <TextBlock x:Name="MiniStep" Style="{StaticResource Sub}" FontSize="12" Margin="0,6,0,0" TextTrimming="CharacterEllipsis"/>
+      </StackPanel>
+      <Button x:Name="MiniClose" Grid.Row="1" Padding="16,9" FontWeight="SemiBold" Background="#C42B1C" BorderBrush="#C42B1C" Foreground="#FFFFFF">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE71A;" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="#FFFFFF"/>
+          <TextBlock Text="Fechar Sandbox" Foreground="#FFFFFF"/>
+        </StackPanel>
+      </Button>
+    </Grid>
+
+    <Border x:Name="Foot" Grid.Row="2" Background="$($T.Foot)" BorderBrush="$($T.Line)" BorderThickness="0,1,0,0" Padding="24,14">
       <StackPanel>
         <StackPanel x:Name="ProgBox" Margin="0,0,0,12" Visibility="Collapsed">
           <TextBlock x:Name="ProgTxt" FontSize="12" Margin="0,0,0,6"/>
@@ -237,7 +266,7 @@ $iconF = Join-Path $cfgDir 'icone.ico'
     <!-- Caixa central no estilo do Windows 11 -->
     <Grid x:Name="Dlg" Grid.RowSpan="3" Visibility="Collapsed">
       <Border x:Name="DlgDim" Background="#59000000" Opacity="0"/>
-      <Border x:Name="DlgCard" Width="400" VerticalAlignment="Center" HorizontalAlignment="Center" Background="$($T.Sheet)" BorderBrush="$($T.Line)" BorderThickness="1" CornerRadius="8" RenderTransformOrigin="0.5,0.5" Opacity="0">
+      <Border x:Name="DlgCard" MaxWidth="400" Margin="16" VerticalAlignment="Center" HorizontalAlignment="Stretch" Background="$($T.Sheet)" BorderBrush="$($T.Line)" BorderThickness="1" CornerRadius="8" RenderTransformOrigin="0.5,0.5" Opacity="0">
         <Border.RenderTransform><ScaleTransform x:Name="DlgScale" ScaleX="1.04" ScaleY="1.04"/></Border.RenderTransform>
         <StackPanel>
           <StackPanel Margin="24,22,24,22">
@@ -382,12 +411,12 @@ $script:presetCards = New-Object Collections.ArrayList; $script:presetSel = -1
 $accC = Col $T.Acc; $accTint = [Windows.Media.Color]::FromArgb(0x26, $accC.R, $accC.G, $accC.B)
 function New-Card($glyph, $title, $desc, [scriptblock]$click) {
   $bd = New-Object Windows.Controls.Border; $bd.Margin = '0,0,6,6'; $bd.CornerRadius = 6; $bd.BorderThickness = 1
-  $bd.BorderBrush = Br $T.Line; $bd.Background = Br $T.Seg; $bd.Padding = '10,6,12,6'; $bd.Cursor = 'Hand'; $bd.ToolTip = $desc
+  $bd.BorderBrush = Br '#00000000'; $bd.Background = Br $T.Seg; $bd.Padding = '10,6,12,6'; $bd.Cursor = 'Hand'; $bd.ToolTip = $desc
   $sp = New-Object Windows.Controls.StackPanel; $sp.Orientation = 'Horizontal'
   $gi = New-Object Windows.Controls.TextBlock; $gi.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $gi.FontSize = 14; $gi.Text = $glyph; $gi.Foreground = Br $T.Acc; $gi.VerticalAlignment = 'Center'
   $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = $title; $t1.FontSize = 13; $t1.Margin = '8,0,0,0'; $t1.VerticalAlignment = 'Center'; $t1.MaxWidth = 160; $t1.TextTrimming = 'CharacterEllipsis'
   [void]$sp.Children.Add($gi); [void]$sp.Children.Add($t1); $bd.Child = $sp
-  $bd.Tag = @{ Sel = $false; Click = $click; Glyph = $gi; Panel = $sp }
+  $bd.Tag = @{ Sel = $false; Click = $click; Glyph = $gi; Panel = $sp; Text = $t1 }
   $bd.Add_MouseEnter({ param($x) if (-not $x.Tag.Sel) { CAnim $x.Background $T.Hover 160 } })
   $bd.Add_MouseLeave({ param($x) if (-not $x.Tag.Sel) { CAnim $x.Background $T.Seg 260 } })
   $bd.Add_MouseLeftButtonUp({ param($x) & $x.Tag.Click $x })
@@ -401,8 +430,11 @@ function Select-Preset([int]$i) {
   $script:presetSel = $i
   for ($k = 0; $k -lt $script:presetCards.Count; $k++) {
     $cd = $script:presetCards[$k]; $on = ($k -eq $i); $cd.Tag.Sel = $on
-    CAnim $cd.Background $(if ($on) { $accTint } else { Col $T.Seg }) 220
-    CAnim $cd.BorderBrush $(if ($on) { $T.Acc } else { $T.Line }) 220
+    # Selecionada preenchida com o destaque; as outras só com fundo suave, sem borda
+    CAnim $cd.Background $(if ($on) { $T.Acc } else { $T.Seg }) 220
+    $fg = $(if ($on) { $T.AccFg } else { $T.Fg })
+    $cd.Tag.Text.Foreground = Br $fg; $cd.Tag.Glyph.Foreground = Br $(if ($on) { $T.AccFg } else { $T.Acc })
+    foreach ($ch in $cd.Tag.Panel.Children) { if ($ch -ne $cd.Tag.Text -and $ch -ne $cd.Tag.Glyph) { $ch.Foreground = Br $(if ($on) { $T.AccFg } else { $T.Sub }) } }
   }
 }
 # Nome em destaque + detalhes em etiquetas
@@ -411,7 +443,7 @@ $pKind = New-Object Windows.Controls.TextBlock; $pKind.Style = $subStyle; $pKind
 $pName = New-Object Windows.Controls.TextBlock; $pName.FontWeight = 'SemiBold'; $pName.FontSize = 14; $pName.VerticalAlignment = 'Center'; $pName.Margin = '0,0,10,0'
 $pChips = New-Object Windows.Controls.WrapPanel; $pChips.VerticalAlignment = 'Center'
 [void]$pBar.Children.Add($pKind); [void]$pBar.Children.Add($pName); [void]$pBar.Children.Add($pChips)
-[void]$sP.Rows.Children.Add($pBar)
+# (linha com nome e detalhes não aparece mais: o rodapé já mostra isso)
 function Set-Chips($panel, [string[]]$items) {
   $panel.Children.Clear()
   foreach ($chipTxt in $items) {
@@ -740,6 +772,7 @@ $sDef = New-Sw;  [void](Add-Row $sLim 'Desligar o Defender' 'Mais leve, mas arqu
 # Aviso
 # $undo: scriptblock opcional; mostra "Desfazer" e deixa o aviso mais tempo na tela
 function Show-Toast($text, $glyph = [char]0xE73E, $color = '#0F7B0F', $undo = $null) {
+  if ($script:miniOn -and -not $undo) { return }  # no modo compacto o próprio estado já informa
   $c.ToastTxt.Text = $text; $c.ToastIco.Text = $glyph; $c.ToastIco.Foreground = Br $color
   $script:toastUndo = $undo
   $c.ToastAct.Visibility = $(if ($undo) { 'Visible' } else { 'Collapsed' }); $c.Toast.IsHitTestVisible = [bool]$undo
@@ -850,6 +883,11 @@ function Fill-Presets {
   $script:presetNames = @($builtin.Keys) + @($u.Keys)
   foreach ($n in $script:presetNames) {
     $p = if ($builtin.Contains($n)) { $builtin[$n] } else { $u[$n] }
+    if ($n -eq @($u.Keys)[0]) {
+      # Divisor entre as prontas e as suas
+      $dv = New-Object Windows.Controls.Border; $dv.Width = 1; $dv.Height = 22; $dv.Background = Br $T.Line; $dv.Margin = '4,0,10,6'; $dv.VerticalAlignment = 'Center'
+      [void]$presetWrap.Children.Add($dv)
+    }
     $g = if ($presetGlyph[$n]) { $presetGlyph[$n] } elseif ($p.icone) { [char][int]$p.icone } else { [char]0xE734 }
     $cd = New-Card $g $n (Get-PresetSummary $p) { param($x) $i = $script:presetCards.IndexOf($x); Select-Preset $i; Apply-Preset $i }
     if (-not $builtin.Contains($n)) {
@@ -865,10 +903,14 @@ function Fill-Presets {
     }
     [void]$script:presetCards.Add($cd); [void]$presetWrap.Children.Add($cd)
   }
-  $script:saveCard = New-Card ([char]0xE710) 'Salvar' 'Salvar a escolha atual como predefinição' { param($x) Open-Save $null }
-  $script:saveCard.Background = Br '#00000000'; $script:saveCard.Tag.Sel = $true
-  $script:saveCard.Add_MouseEnter({ param($x) CAnim $x.Background $T.Hover 160 }); $script:saveCard.Add_MouseLeave({ param($x) CAnim $x.Background '#00000000' 260 })
-  [void]$presetWrap.Children.Add($script:saveCard)
+  # Salvar: só um "+" redondo
+  $sc = New-Object Windows.Controls.Border; $sc.Width = 30; $sc.Height = 30; $sc.CornerRadius = 15; $sc.Margin = '2,0,0,6'; $sc.Cursor = 'Hand'
+  $sc.Background = Br '#00000000'; $sc.BorderThickness = 1; $sc.BorderBrush = Br $T.Line; $sc.ToolTip = 'Salvar a escolha atual como predefinição'; $sc.VerticalAlignment = 'Center'
+  $pl = New-Object Windows.Controls.TextBlock; $pl.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $pl.Text = [char]0xE710; $pl.FontSize = 12; $pl.Foreground = Br $T.Acc; $pl.HorizontalAlignment = 'Center'; $pl.VerticalAlignment = 'Center'; $sc.Child = $pl
+  $sc.Tag = @{ Sel = $true }
+  $sc.Add_MouseEnter({ param($x) CAnim $x.Background $T.Hover 160 }); $sc.Add_MouseLeave({ param($x) CAnim $x.Background '#00000000' 260 })
+  $sc.Add_MouseLeftButtonUp({ Open-Save $null })
+  $script:saveCard = $sc; [void]$presetWrap.Children.Add($sc)
 }
 function Set-PresetLabel([int]$i) {
   $script:presetIdx = $i
@@ -1078,9 +1120,69 @@ function Set-GoState([bool]$open) {
 }
 function Set-Prog($pct) { $tw = $c.ProgTrack.ActualWidth; if ($tw -gt 0) { Anim $c.ProgFill ([Windows.FrameworkElement]::WidthProperty) ($tw * $pct / 100) 500 } }
 $timer = New-Object Windows.Threading.DispatcherTimer; $timer.Interval = [TimeSpan]::FromSeconds(1.2)
+
+# Modo compacto: a janela encolhe e mostra só modo, andamento e Fechar
+$winProps = @([Windows.Window]::WidthProperty, [Windows.Window]::HeightProperty, [Windows.Window]::LeftProperty, [Windows.Window]::TopProperty)
+function Resize-Win($wd, $ht) {
+  $cx = $w.Left + $w.ActualWidth / 2; $cy = $w.Top + $w.ActualHeight / 2
+  $script:rszTo = @($wd, $ht, ($cx - $wd / 2), ($cy - $ht / 2))
+  for ($k = 0; $k -lt 4; $k++) { $a = New-Object Windows.Media.Animation.DoubleAnimation; $a.To = $script:rszTo[$k]; $a.Duration = [TimeSpan]::FromMilliseconds(320); $a.EasingFunction = $ez; $w.BeginAnimation($winProps[$k], $a) }
+  # Depois da animação, solta as propriedades para a janela poder ser redimensionada à mão
+  $script:rszT = New-Object Windows.Threading.DispatcherTimer; $script:rszT.Interval = [TimeSpan]::FromMilliseconds(360)
+  $script:rszT.Add_Tick({ $script:rszT.Stop(); for ($k = 0; $k -lt 4; $k++) { $w.BeginAnimation($winProps[$k], $null); $w.SetValue($winProps[$k], [double]$script:rszTo[$k]) } }); $script:rszT.Start()
+}
+function Enter-Mini($name, $glyph, [bool]$prepare) {
+  $c.MiniName.Text = $name; $c.MiniIco.Text = $glyph; $script:miniPrepare = $prepare
+  $c.MiniFill.Width = 0; $c.MiniTrack.Visibility = $(if ($prepare) { 'Visible' } else { 'Collapsed' })
+  $c.MiniStep.Text = $(if ($prepare) { 'Iniciando o Sandbox...' } else { '' })
+  Set-MiniState 'Iniciando...' '#9D5D00'
+  if ($script:miniOn) { return }; $script:miniOn = $true; Close-Sheet; Close-Dlg
+  $script:normSize = @($w.ActualWidth, $w.ActualHeight)
+  $w.MinWidth = 300; $w.MinHeight = 200
+  Anim $c.SV $OP 0 150; Anim $c.Foot $OP 0 150
+  $script:miniT = New-Object Windows.Threading.DispatcherTimer; $script:miniT.Interval = [TimeSpan]::FromMilliseconds(160)
+  $script:miniT.Add_Tick({ $script:miniT.Stop(); $c.SV.Visibility = 'Collapsed'; $c.Foot.Visibility = 'Collapsed'; $c.Mini.Visibility = 'Visible'; Resize-Win 380 270; Anim $c.Mini $OP 1 300 0 120 }); $script:miniT.Start()
+}
+function Exit-Mini {
+  if (-not $script:miniOn) { return }; $script:miniOn = $false
+  Anim $c.Mini $OP 0 150
+  $script:miniT = New-Object Windows.Threading.DispatcherTimer; $script:miniT.Interval = [TimeSpan]::FromMilliseconds(160)
+  $script:miniT.Add_Tick({
+    $script:miniT.Stop(); $c.Mini.Visibility = 'Collapsed'; $c.SV.Visibility = 'Visible'; $c.Foot.Visibility = 'Visible'
+    Resize-Win $script:normSize[0] $script:normSize[1]; $w.MinWidth = 500; $w.MinHeight = 500
+    Anim $c.SV $OP 1 300 0 150; Anim $c.Foot $OP 1 300 0 150
+  }); $script:miniT.Start()
+}
+function Set-MiniState($text, $color) {
+  $c.MiniState.Text = $text
+  if ($dark) { $color = @{ '#0F7B0F' = '#6CCB5F'; '#9D5D00' = '#FCE100' }[$color] }
+  $c.MiniDot.Fill = Br $color
+}
+function Get-Elapsed { $m = [int]((Get-Date) - $script:openedAt).TotalMinutes; if ($m -lt 1) { 'agora há pouco' } elseif ($m -eq 1) { 'há 1 min' } elseif ($m -lt 60) { "há $m min" } else { "há $([int]($m / 60)) h $($m % 60) min" } }
+$c.MiniClose.Add_Click({ if (Test-Open) { Close-SandboxAsk } else { Exit-Mini } })
+
 $timer.Add_Tick({
   $open = Test-Open
   Set-GoState $open
+  # Sandbox aberto por fora (ou ao reabrir o launcher): entra no modo compacto
+  if ($open -and -not $script:miniOn) { Enter-Mini $(if ($script:launchName) { $script:launchName } else { 'Sandbox aberto' }) $(if ($script:launchGlyph) { $script:launchGlyph } else { [char]0xE7F4 }) $false }
+  if ($open -and -not $script:openedAt) { $script:openedAt = Get-Date }
+  if ($script:miniOn) {
+    if ($script:watching) {
+      $f = Join-Path $statusD 'status.txt'
+      $l = if (Test-Path $f) { (Get-Content $f -ErrorAction SilentlyContinue | Select-Object -First 1) -split '\|', 2 }
+      if ($l -and $l.Count -eq 2 -and [int]$l[0] -ge 100) {
+        $script:watching = $false; Set-MiniState "Pronto · aberto $(Get-Elapsed)" '#0F7B0F'; $c.MiniTrack.Visibility = 'Collapsed'; $c.MiniStep.Text = ''; Show-Toast 'Sandbox pronto'
+      } elseif ($l -and $l.Count -eq 2) {
+        $pct = [int]$l[0]; $c.MiniStep.Text = $l[1]; Set-MiniState "Preparando · $pct%" '#9D5D00'
+        $tw = $c.MiniTrack.ActualWidth; if ($tw -gt 0) { Anim $c.MiniFill ([Windows.FrameworkElement]::WidthProperty) ($tw * $pct / 100) 500 }
+      } elseif ($open) { Set-MiniState 'Abrindo o Windows lá dentro...' '#9D5D00' }
+    } elseif ($open) {
+      Set-MiniState "Pronto · aberto $(Get-Elapsed)" '#0F7B0F'; $c.MiniTrack.Visibility = 'Collapsed'; $c.MiniStep.Text = ''
+    }
+    # Fechou (ou nunca chegou a abrir depois de 25 s): volta à janela completa
+    if (-not $open -and (-not $script:launched -or ((Get-Date) - $script:launched).TotalSeconds -gt 25)) { $script:openedAt = $null; $script:launched = $null; $script:watching = $false; Exit-Mini }
+  }
   if ($script:watching) {
     $f = Join-Path $statusD 'status.txt'
     if (Test-Path $f) {
@@ -1142,7 +1244,11 @@ function Start-Sandbox([bool]$prepare = $true) {
   $p = Join-Path $dataDir 'Sandbox.wsb'
   Set-Content $p $wsb -Encoding utf8
   Start-Process $p
-  $script:launched = Get-Date; $script:watching = $prepare
+  $script:launched = Get-Date; $script:watching = $prepare; $script:openedAt = $null
+  $pn = Get-PresetName
+  $script:launchName = $(if ($pn) { $pn } else { 'Personalizado' })
+  $script:launchGlyph = $(if ($pn) { $script:presetCards[$script:presetSel].Tag.Glyph.Text } else { [char]0xE70F })
+  Enter-Mini $script:launchName $script:launchGlyph $prepare
   if ($prepare) {
     $c.ProgBox.Visibility = 'Visible'; if (-not $c.ProgBox.LayoutTransform -or $c.ProgBox.LayoutTransform -isnot [Windows.Media.ScaleTransform]) { $c.ProgBox.LayoutTransform = New-Object Windows.Media.ScaleTransform 1, 0 }
     Set-Shown $c.ProgBox $true
