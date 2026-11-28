@@ -597,6 +597,9 @@ foreach ($a in $catalog) {
   $rd = Add-Row $sAp $a.n $a.d $p $appPanel
   $appSw[$a.n] = $s; $pinCb[$a.n] = $pin; $rowOf[$a.n] = $rd.Parent.Parent.Parent
 }
+# Apps achados na busca do winget ficam aqui, junto do Firefox e afins (só id, baixados lá dentro)
+$extraPanel = New-Object Windows.Controls.StackPanel; [void]$appPanel.Children.Add($extraPanel)
+function Test-Extra($a) { [bool]($a.id -and -not $a.pasta -and -not $a.arquivo) }
 
 # Apps do seu PC (começa vazio; o usuário adiciona ou procura)
 $pcFile = "$dataDir\apps-pc.json"
@@ -682,21 +685,18 @@ function Render-PcApps {
   $pcList.Children.Clear(); $pcSw.Clear(); $pcPin.Clear(); $script:pcHdrs = @{}
   foreach ($ct in $pcCats) {
     # Ligados primeiro dentro de cada categoria
-    $grp = @($script:pcApps | Where-Object { (Get-PcCat $_) -eq $ct } | Sort-Object @{ e = { -not ($keep[$_.n] -and $keep[$_.n][0]) } }, @{ e = { $_.n } })
+    $grp = @($script:pcApps | Where-Object { -not (Test-Extra $_) -and (Get-PcCat $_) -eq $ct } | Sort-Object @{ e = { -not ($keep[$_.n] -and $keep[$_.n][0]) } }, @{ e = { $_.n } })
     if (-not $grp.Count) { continue }
     $hdr = New-Object Windows.Controls.TextBlock; $hdr.Text = $ct; $hdr.FontSize = 12; $hdr.FontWeight = 'SemiBold'; $hdr.Foreground = Br $T.Sub; $hdr.Margin = '10,10,0,2'
     [void]$pcList.Children.Add($hdr); $script:pcHdrs[$ct] = @{ H = $hdr; Names = @($grp | ForEach-Object { $_.n }) }
     foreach ($a in $grp) {
-      $bd = New-Object Windows.Controls.Border; $bd.CornerRadius = 5; $bd.Padding = '10,4'; $bd.Background = Br '#00000000'; $bd.ToolTip = Get-PcDesc $a; $bd.Tag = $a.n
+      $bd = New-Object Windows.Controls.Border; $bd.CornerRadius = 5; $bd.Padding = '10,4'; $bd.Background = Br '#00000000'; $bd.ToolTip = (Get-PcDesc $a) + ' (botão direito: opções)'; $bd.Tag = $a.n
       $dp = New-Object Windows.Controls.DockPanel
       $right = New-Object Windows.Controls.StackPanel; $right.Orientation = 'Horizontal'; $right.VerticalAlignment = 'Center'
       $pin = New-Object Windows.Controls.CheckBox; $pin.VerticalAlignment = 'Center'; $pin.Margin = '0,0,12,0'; $pin.ToolTip = 'Fixar na barra de tarefas'
       $pg = New-Object Windows.Controls.TextBlock; $pg.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $pg.Text = [char]0xE718; $pg.FontSize = 12; $pin.Content = $pg
       $s = New-Sw
-      $rm = New-Object Windows.Controls.Button; $rm.Content = [char]0xE711; $rm.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $rm.FontSize = 10; $rm.Padding = '7,5'; $rm.Margin = '6,0,-4,0'
-      $rm.Background = Br '#00000000'; $rm.BorderBrush = Br '#00000000'; $rm.ToolTip = 'Tirar da lista'; $rm.Tag = $a.n; $rm.Opacity = 0
-      $rm.Add_Click({ param($x) Remove-PcApp $x.Tag })
-      [void]$right.Children.Add($pin); [void]$right.Children.Add($s); [void]$right.Children.Add($rm)
+      [void]$right.Children.Add($pin); [void]$right.Children.Add($s)
       [Windows.Controls.DockPanel]::SetDock($right, 'Right'); [void]$dp.Children.Add($right)
       $left = New-Object Windows.Controls.StackPanel; $left.Orientation = 'Horizontal'; $left.VerticalAlignment = 'Center'
       $src = Get-PcIcon $a
@@ -704,8 +704,8 @@ function Render-PcApps {
       else { $gl = New-Object Windows.Controls.TextBlock; $gl.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $gl.Text = [char]0xE74C; $gl.FontSize = 14; $gl.Width = 16; $gl.Foreground = Br $T.Sub; [void]$left.Children.Add($gl) }
       $nt = New-Object Windows.Controls.TextBlock; $nt.Text = $a.n; $nt.Margin = '10,0,0,0'; $nt.VerticalAlignment = 'Center'; $nt.TextTrimming = 'CharacterEllipsis'; [void]$left.Children.Add($nt)
       [void]$dp.Children.Add($left); $bd.Child = $dp
-      $bd.Add_MouseEnter({ param($x) CAnim $x.Background $T.Hover 160; Anim $x.Child.Children[0].Children[2] $OP 1 150 })
-      $bd.Add_MouseLeave({ param($x) CAnim $x.Background '#00000000' 260; Anim $x.Child.Children[0].Children[2] $OP 0 200 })
+      $bd.Add_MouseEnter({ param($x) CAnim $x.Background $T.Hover 160 })
+      $bd.Add_MouseLeave({ param($x) CAnim $x.Background '#00000000' 260 })
       $bd.Add_MouseRightButtonUp({ param($x, $e) $e.Handled = $true; Show-CatMenu $x $x.Tag })
       [void]$pcList.Children.Add($bd)
       $rowOf["pc:$($a.n)"] = $bd
@@ -714,7 +714,24 @@ function Render-PcApps {
       $pcSw[$a.n] = $s; $pcPin[$a.n] = $pin
     }
   }
-  $n = $script:pcApps.Count
+  # Os do winget, na lista principal
+  $extraPanel.Children.Clear()
+  foreach ($a in @($script:pcApps | Where-Object { Test-Extra $_ } | Sort-Object { $_.n })) {
+    $sep = New-Object Windows.Controls.Border; $sep.Height = 1; $sep.Background = Br $T.Line; $sep.Margin = '10,0'; [void]$extraPanel.Children.Add($sep)
+    $p = New-Object Windows.Controls.StackPanel; $p.Orientation = 'Horizontal'
+    $pin = New-Object Windows.Controls.CheckBox; $pin.Content = 'Fixar na barra'; $pin.Margin = '0,0,14,0'; $pin.VerticalAlignment = 'Center'
+    $s = New-Sw; [void]$p.Children.Add($pin); [void]$p.Children.Add($s)
+    $box = New-Object Windows.Controls.StackPanel
+    $rd = Add-Row $sAp $a.n "Do winget: $($a.id)" $p $box
+    $row = $rd.Parent.Parent.Parent; $row.Tag = $a.n; $row.ToolTip = 'Botão direito: tirar da lista'
+    $row.Add_MouseRightButtonUp({ param($x, $e) $e.Handled = $true; Show-Sheet $x.Tag @(@{ g = [char]0xE74D; t = 'Tirar da lista'; d = 'Não aparece mais aqui'; danger = $true; v = $x.Tag; a = { param($v) Remove-PcApp $v } }) })
+    $box.Children.Remove($row); [void]$extraPanel.Children.Add($row)
+    $rowOf["pc:$($a.n)"] = $row
+    if ($keep[$a.n]) { $s.IsChecked = $keep[$a.n][0]; $pin.IsChecked = $keep[$a.n][1] }
+    $s.Add_Click({ Update-Ui }); $pin.Add_Click({ Update-Ui })
+    $pcSw[$a.n] = $s; $pcPin[$a.n] = $pin
+  }
+  $n = @($script:pcApps | Where-Object { -not (Test-Extra $_) }).Count
   $pcCount.Text = $(if ($n) { "$n $(if ($n -eq 1) { 'app' } else { 'apps' }) na lista" } else { 'Nenhum ainda. Abra para adicionar ou procurar.' })
   Apply-Find
 }
@@ -808,11 +825,11 @@ function Apply-Find {
   foreach ($k in @($rowOf.Keys)) {
     $show = (-not $q) -or (($k -replace '^pc:', '') -like "*$q*")
     $rowOf[$k].Visibility = $(if ($show) { 'Visible' } else { 'Collapsed' })
-    if ($show) { $hits++; if ($k -like 'pc:*') { $pcHits++ } }
+    if ($show) { $hits++; if ($k -like 'pc:*' -and $rowOf[$k].Parent -eq $pcList) { $pcHits++ } }
   }
   foreach ($ch in $appPanel.Children) { if ($ch.Height -eq 1) { $ch.Visibility = $(if ($q) { 'Collapsed' } else { 'Visible' }) } }
   # Filtro Ligados e cabeçalhos de categoria sem nada visível
-  if ($script:pcFilter -eq 1) { foreach ($k in @($pcSw.Keys)) { if (-not $pcSw[$k].IsChecked) { $rowOf["pc:$k"].Visibility = 'Collapsed' } } }
+  if ($script:pcFilter -eq 1) { foreach ($k in @($pcSw.Keys)) { if (-not $pcSw[$k].IsChecked -and $rowOf["pc:$k"].Parent -eq $pcList) { $rowOf["pc:$k"].Visibility = 'Collapsed' } } }
   foreach ($h in $script:pcHdrs.Values) { $h.H.Visibility = $(if (@($h.Names | Where-Object { $rowOf["pc:$_"].Visibility -eq 'Visible' }).Count) { 'Visible' } else { 'Collapsed' }) }
   $buscaRow.Visibility = $(if ($q) { 'Collapsed' } else { 'Visible' })
   if ($q -and $pcHits -and -not $script:pcOpen) { Set-PcOpen $true }
@@ -855,7 +872,7 @@ $wgPoll.Add_Tick({
     $have = [bool]($script:pcApps | Where-Object { $_.id -eq $r.id -or $_.n -eq $r.n })
     $row = New-Object Windows.Controls.DockPanel; $row.Margin = '10,4,10,4'
     $b = New-Object Windows.Controls.Button; $b.Content = $(if ($have) { 'Na lista' } else { 'Adicionar' }); $b.IsEnabled = -not $have; $b.Padding = '12,3'; $b.VerticalAlignment = 'Center'; $b.Tag = $r
-    $b.Add_Click({ param($x) $a = $x.Tag; if (Add-PcApp @{ n = $a.n; id = $a.id }) { Save-PcApps; Render-PcApps; $pcSw[$a.n].IsChecked = $true; Update-Ui; Show-Toast "$($a.n) adicionado" }; $x.Content = 'Na lista'; $x.IsEnabled = $false; Set-PcOpen $true })
+    $b.Add_Click({ param($x) $a = $x.Tag; if (Add-PcApp @{ n = $a.n; id = $a.id }) { Save-PcApps; Render-PcApps; $pcSw[$a.n].IsChecked = $true; Update-Ui; Show-Toast "$($a.n) adicionado" }; $x.Content = 'Na lista'; $x.IsEnabled = $false })
     [Windows.Controls.DockPanel]::SetDock($b, 'Right'); [void]$row.Children.Add($b)
     $sp = New-Object Windows.Controls.StackPanel; $sp.VerticalAlignment = 'Center'
     $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = $r.n; $t1.FontSize = 13; [void]$sp.Children.Add($t1)
@@ -1113,8 +1130,9 @@ function Update-Ui {
     $pinCb[$a.n].IsEnabled = [bool]$appSw[$a.n].IsChecked
   }
   foreach ($k in @($pcSw.Keys)) { $pcPin[$k].IsEnabled = [bool]$pcSw[$k].IsChecked }
-  $on = @($pcSw.Keys | Where-Object { $pcSw[$_].IsChecked }).Count
-  if ($script:pcApps.Count) { $pcCount.Text = "$($script:pcApps.Count) na lista" + $(if ($on) { " · $on $(if ($on -eq 1) { 'vai' } else { 'vão' }) para o Sandbox" } else { '' }) }
+  $pcOnly = @($script:pcApps | Where-Object { -not (Test-Extra $_) } | ForEach-Object { $_.n })
+  $on = @($pcOnly | Where-Object { $pcSw[$_].IsChecked }).Count
+  if ($pcOnly.Count) { $pcCount.Text = "$($pcOnly.Count) na lista" + $(if ($on) { " · $on $(if ($on -eq 1) { 'vai' } else { 'vão' }) para o Sandbox" } else { '' }) }
   if ($script:netShown -ne $net) { Set-Shown $appPanel $net (-not $script:ready); Set-Shown $appNote (-not $net) (-not $script:ready); $script:netShown = $net }
   $sh = [bool]$sShare.IsChecked
   if ($script:shareShown -ne $sh) { Set-Shown $shareSub $sh (-not $script:ready); $script:shareShown = $sh }
