@@ -407,9 +407,9 @@ $sP.Card.Padding = '14,12'
 # Duas linhas fixas: as prontas em blocos (ícone, nome e resumo) e as suas em etiquetas com contorno, que rolam para o lado
 $rowBuilt = New-Object Windows.Controls.Primitives.UniformGrid; $rowBuilt.Rows = 1
 [void]$sP.Rows.Children.Add($rowBuilt)
-$rowUser = New-Object Windows.Controls.DockPanel; $rowUser.Margin = '0,10,0,0'
-$ruLbl = New-Object Windows.Controls.TextBlock; $ruLbl.Text = 'Suas'; $ruLbl.Style = $subStyle; $ruLbl.VerticalAlignment = 'Center'; $ruLbl.Margin = '2,0,10,0'
-[Windows.Controls.DockPanel]::SetDock($ruLbl, 'Left'); [void]$rowUser.Children.Add($ruLbl)
+$ruLbl = New-Object Windows.Controls.TextBlock; $ruLbl.Text = 'Suas'; $ruLbl.Style = $subStyle; $ruLbl.Margin = '2,12,0,6'
+[void]$sP.Rows.Children.Add($ruLbl)
+$rowUser = New-Object Windows.Controls.DockPanel
 $ruAdd = New-Object Windows.Controls.ContentControl; [Windows.Controls.DockPanel]::SetDock($ruAdd, 'Left'); [void]$rowUser.Children.Add($ruAdd)
 $ruSv = New-Object Windows.Controls.ScrollViewer; $ruSv.HorizontalScrollBarVisibility = 'Hidden'; $ruSv.VerticalScrollBarVisibility = 'Disabled'; $ruSv.Focusable = $false
 $ruSv.Add_PreviewMouseWheel({ param($s, $e) if ($s.ScrollableWidth -gt 0) { $s.ScrollToHorizontalOffset($s.HorizontalOffset - $e.Delta / 2); $e.Handled = $true } })
@@ -470,6 +470,7 @@ function Select-Preset([int]$i) {
     $fg = $(if ($on) { $T.AccFg } else { $T.Fg })
     $cd.Tag.Text.Foreground = Br $fg; $cd.Tag.Glyph.Foreground = Br $(if ($on) { $T.AccFg } else { $T.Acc })
     foreach ($ch in $cd.Tag.Panel.Children) { if ($ch -ne $cd.Tag.Text -and $ch -ne $cd.Tag.Glyph) { $ch.Foreground = Br $(if ($on) { $T.AccFg } else { $T.Sub }) } }
+    if ($cd.Tag.Dots) { $cd.Tag.Dots.Foreground = Br $(if ($on) { $T.AccFg } else { $T.Fg }) }
   }
 }
 # Nome em destaque + detalhes em etiquetas
@@ -927,31 +928,34 @@ function Fill-Presets {
       if ($n -eq @($builtin.Keys)[-1]) { $cd.Margin = '0' }
       [void]$script:presetCards.Add($cd); [void]$rowBuilt.Children.Add($cd); continue
     }
-    # Suas: etiqueta com contorno e sem fundo
-    $cd = New-Card $g $n (Get-PresetSummary $p) $clk
-    $cd.CornerRadius = 15; $cd.Padding = '10,5,12,5'; $cd.Margin = '0,0,6,0'
+    # Suas: mesmo bloco das prontas, mas com contorno e sem fundo
+    $cd = New-Tile $g $n (Get-PresetSummary $p) $clk
+    $cd.Width = 156; $cd.Margin = '0,0,8,0'
     $cd.Tag.Rest = '#00000000'; $cd.Tag.RestBorder = $T.Line; $cd.Background = Br '#00000000'; $cd.BorderBrush = Br $T.Line
-    if ($true) {
-      # Suas predefinições: clicar no ícone troca o ícone; "…" e o botão direito abrem o menu
-      $gl = $cd.Tag.Glyph; $gl.Cursor = 'Hand'; $gl.ToolTip = 'Trocar ícone'; $gl.Tag = $n
-      $gl.Add_MouseLeftButtonUp({ param($x, $e) $e.Handled = $true; Open-Save $x.Tag $true })
-      $dots = New-Object Windows.Controls.TextBlock; $dots.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $dots.Text = [char]0xE712; $dots.FontSize = 12
-      $dots.Margin = '8,0,-4,0'; $dots.VerticalAlignment = 'Center'; $dots.Foreground = Br $T.Sub; $dots.Cursor = 'Hand'; $dots.ToolTip = 'Mais opções'; $dots.Tag = $n
-      $dots.Add_MouseLeftButtonUp({ param($x, $e) $e.Handled = $true; Show-PresetMenu $x $x.Tag })
-      [void]$cd.Tag.Panel.Children.Add($dots)
-      $cd.Add_MouseRightButtonUp({ param($x, $e) $e.Handled = $true; Show-PresetMenu $x $x.Tag.Name })
-      $cd.Tag.Name = $n
-    }
+    $cd.Tag.Text.Margin = '0,0,14,0'
+    # Ícone clicável troca o ícone; "…" no canto aparece só ao passar o mouse (não ocupa espaço)
+    $gl = $cd.Tag.Glyph; $gl.Cursor = 'Hand'; $gl.ToolTip = 'Trocar ícone'; $gl.Tag = $n
+    $gl.Add_MouseLeftButtonUp({ param($x, $e) $e.Handled = $true; Open-Save $x.Tag $true })
+    $inner = $cd.Child; $cd.Child = $null; $gr = New-Object Windows.Controls.Grid; [void]$gr.Children.Add($inner)
+    $dots = New-Object Windows.Controls.Border; $dots.Width = 22; $dots.Height = 22; $dots.CornerRadius = 4; $dots.Background = Br '#00000000'
+    $dots.HorizontalAlignment = 'Right'; $dots.VerticalAlignment = 'Top'; $dots.Margin = '0,-5,-7,0'; $dots.Cursor = 'Hand'; $dots.ToolTip = 'Opções (ou botão direito)'; $dots.Opacity = 0; $dots.Tag = $n
+    $dt = New-Object Windows.Controls.TextBlock; $dt.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $dt.Text = [char]0xE712; $dt.FontSize = 11; $dt.HorizontalAlignment = 'Center'; $dt.VerticalAlignment = 'Center'; $dots.Child = $dt
+    $dots.Add_MouseEnter({ param($x) CAnim $x.Background $T.Hover 120 }); $dots.Add_MouseLeave({ param($x) CAnim $x.Background '#00000000' 200 })
+    $dots.Add_MouseLeftButtonUp({ param($x, $e) $e.Handled = $true; Show-PresetMenu $x $x.Tag })
+    [void]$gr.Children.Add($dots); $cd.Child = $gr; $cd.Tag.Dots = $dt; $cd.Tag.DotsBox = $dots
+    $cd.Add_MouseEnter({ param($x) Anim $x.Tag.DotsBox $OP 1 140 }); $cd.Add_MouseLeave({ param($x) Anim $x.Tag.DotsBox $OP 0 200 })
+    $cd.Add_MouseRightButtonUp({ param($x, $e) $e.Handled = $true; Show-PresetMenu $x $x.Tag.Name })
+    $cd.Tag.Name = $n
     [void]$script:presetCards.Add($cd); [void]$userStrip.Children.Add($cd)
   }
   if (-not $u.Count) {
     $hint = New-Object Windows.Controls.TextBlock; $hint.Text = 'Ajuste as opções e salve com o + para criar a sua.'; $hint.Style = $subStyle; $hint.VerticalAlignment = 'Center'
     [void]$userStrip.Children.Add($hint)
   }
-  # Salvar: "+" redondo no começo da linha das suas
-  $sc = New-Object Windows.Controls.Border; $sc.Width = 30; $sc.Height = 30; $sc.CornerRadius = 15; $sc.Margin = '0,0,8,0'; $sc.Cursor = 'Hand'
-  $sc.Background = Br '#00000000'; $sc.BorderThickness = 1; $sc.BorderBrush = Br $T.Line; $sc.ToolTip = 'Salvar a escolha atual como predefinição'; $sc.VerticalAlignment = 'Center'
-  $pl = New-Object Windows.Controls.TextBlock; $pl.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $pl.Text = [char]0xE710; $pl.FontSize = 12; $pl.Foreground = Br $T.Acc; $pl.HorizontalAlignment = 'Center'; $pl.VerticalAlignment = 'Center'; $sc.Child = $pl
+  # Salvar: "+" quadrado, da altura dos blocos, no começo da linha das suas
+  $sc = New-Object Windows.Controls.Border; $sc.Width = 50; $sc.MinHeight = 52; $sc.CornerRadius = 8; $sc.Margin = '0,0,8,0'; $sc.Cursor = 'Hand'
+  $sc.Background = Br '#00000000'; $sc.BorderThickness = 1; $sc.BorderBrush = Br $T.Line; $sc.ToolTip = 'Salvar a escolha atual como predefinição'
+  $pl = New-Object Windows.Controls.TextBlock; $pl.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $pl.Text = [char]0xE710; $pl.FontSize = 16; $pl.Foreground = Br $T.Acc; $pl.HorizontalAlignment = 'Center'; $pl.VerticalAlignment = 'Center'; $sc.Child = $pl
   $sc.Tag = @{ Sel = $true }
   $sc.Add_MouseEnter({ param($x) CAnim $x.Background $T.Hover 160 }); $sc.Add_MouseLeave({ param($x) CAnim $x.Background '#00000000' 260 })
   $sc.Add_MouseLeftButtonUp({ Open-Save $null })
