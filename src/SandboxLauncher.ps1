@@ -299,9 +299,9 @@ function Load-Lang {
 function Tr([string]$s) {
   if (-not $s -or -not $script:tr.Count) { return $s }
   if ($script:tr.ContainsKey($s)) { return $script:tr[$s] }
-  if ($s.Contains(' · ')) { return ((($s -split ' · ') | ForEach-Object { Tr $_ }) -join ' · ') }
   foreach ($r in $script:trRx) { if ($s -cmatch $r[0]) { $m = $matches; $o = $r[1]
       for ($i = $m.Count - 1; $i -ge 1; $i--) { $v = $m[$i]; if ($v.Contains(' · ') -or $script:tr.ContainsKey($v)) { $v = Tr $v }; $o = $o.Replace("`$$i", $v) }; return $o } }
+  if ($s.Contains(' · ')) { return ((($s -split ' · ') | ForEach-Object { Tr $_ }) -join ' · ') }
   $s
 }
 # Guarda o original de cada texto trocado, para poder voltar ao português ou mudar de idioma sem reabrir
@@ -427,9 +427,10 @@ $ttl = New-Object Windows.Controls.TextBlock; $ttl.Text = 'Abrir o Sandbox'; $tt
 $bLang = New-Object Windows.Controls.Border; $bLang.CornerRadius = 16; $bLang.Padding = '10,7'; $bLang.Margin = '0,0,8,0'; $bLang.VerticalAlignment = 'Center'; $bLang.Cursor = 'Hand'; $bLang.Background = Br '#00000000'; $bLang.ToolTip = 'Idioma'
 [Windows.Controls.DockPanel]::SetDock($bLang, 'Right')
 $blSp = New-Object Windows.Controls.StackPanel; $blSp.Orientation = 'Horizontal'
-$blIco = New-Object Windows.Controls.TextBlock; $blIco.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $blIco.Text = [char]0xE774; $blIco.FontSize = 14; $blIco.VerticalAlignment = 'Center'; $blIco.Foreground = Br $T.Sub
+$blIco = New-Object Windows.Controls.ContentControl; $blIco.VerticalAlignment = 'Center'; $blIco.Focusable = $false
 $blTxt = New-Object Windows.Controls.TextBlock; $blTxt.FontSize = 12; $blTxt.Margin = '6,0,0,0'; $blTxt.VerticalAlignment = 'Center'; $blTxt.Foreground = Br $T.Sub; $blTxt.Text = (Get-LangCode).ToUpper()
 [void]$blSp.Children.Add($blIco); [void]$blSp.Children.Add($blTxt); $bLang.Child = $blSp
+$script:langFlagCode = @{ pt = 'br'; en = 'us'; es = 'es'; fr = 'fr'; de = 'de'; it = 'it' }
 $bLang.Add_MouseEnter({ param($x) CAnim $x.Background $T.Hover 120 }); $bLang.Add_MouseLeave({ param($x) CAnim $x.Background '#00000000' 200 })
 $bLang.Add_MouseLeftButtonUp({ Show-LangMenu })
 [void]$hdTop.Children.Add($shield); [void]$hdTop.Children.Add($bLang); [void]$hdTop.Children.Add($ttl)
@@ -450,13 +451,13 @@ function New-Tile($glyph, $title, $desc, [scriptblock]$click) {
   $bd = New-Object Windows.Controls.Border; $bd.Margin = '0,0,6,0'; $bd.CornerRadius = 8; $bd.BorderThickness = 1
   $bd.BorderBrush = Br '#00000000'; $bd.Background = Br $T.Seg; $bd.Padding = '12,9'; $bd.Cursor = 'Hand'
   $dp = New-Object Windows.Controls.DockPanel
-  $gi = New-Object Windows.Controls.TextBlock; $gi.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $gi.FontSize = 18; $gi.Text = $glyph; $gi.Foreground = Br $T.Acc; $gi.VerticalAlignment = 'Center'
-  [Windows.Controls.DockPanel]::SetDock($gi, 'Left'); [void]$dp.Children.Add($gi)
+  $ie = New-IconEl ([string]$glyph) 18; $gi = $ie.Tb; $gi.Foreground = Br $T.Acc; $gi.VerticalAlignment = 'Center'
+  [Windows.Controls.DockPanel]::SetDock($ie.El, 'Left'); [void]$dp.Children.Add($ie.El)
   $sp = New-Object Windows.Controls.StackPanel; $sp.Margin = '10,0,0,0'; $sp.VerticalAlignment = 'Center'
   $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = $title; $t1.FontSize = 13; $t1.FontWeight = 'SemiBold'; $t1.TextTrimming = 'CharacterEllipsis'
   $t2 = New-Object Windows.Controls.TextBlock; $t2.Text = $desc; $t2.FontSize = 11; $t2.Foreground = Br $T.Sub; $t2.TextTrimming = 'CharacterEllipsis'
   [void]$sp.Children.Add($t1); [void]$sp.Children.Add($t2); [void]$dp.Children.Add($sp); $bd.Child = $dp
-  $bd.Tag = @{ Sel = $false; Click = $click; Glyph = $gi; Panel = $sp; Text = $t1; Rest = $T.Seg; RestBorder = '#00000000' }
+  $bd.Tag = @{ Sel = $false; Click = $click; Glyph = $gi; GlyphEl = $ie.El; Panel = $sp; Text = $t1; Rest = $T.Seg; RestBorder = '#00000000' }
   $bd.Add_MouseEnter({ param($x) if (-not $x.Tag.Sel) { CAnim $x.Background $T.Hover 160 } })
   $bd.Add_MouseLeave({ param($x) if (-not $x.Tag.Sel) { CAnim $x.Background $x.Tag.Rest 260 } })
   $bd.Add_MouseLeftButtonUp({ param($x) & $x.Tag.Click $x })
@@ -509,25 +510,78 @@ function Set-Chips($panel, [string[]]$items) {
   }
 }
 # Conteúdo da caixa de salvar/editar predefinição (mostrado dentro de Show-Dlg)
+# Ícone pode ser um símbolo do Windows (Segoe Fluent Icons) ou um emoji (Segoe UI Emoji)
+function Test-Glyph($g) { [bool]($g -and $g.Length -eq 1 -and [int][char]$g -ge 0xE000 -and [int][char]$g -le 0xF8FF) }
+function Set-IconText($tb, $g) { $tb.Text = $g; $tb.FontFamily = $(if (Test-Glyph $g) { 'Segoe Fluent Icons, Segoe MDL2 Assets' } else { 'Segoe UI Emoji' }) }
+function Get-EmoHex($e) { $h = @(); for ($i = 0; $i -lt $e.Length; $i++) { $cp = [char]::ConvertToUtf32($e, $i); if ($cp -gt 0xFFFF) { $i++ }; $h += '{0:x}' -f $cp }; $h }
+function New-IconEl($g, [double]$size) {
+  $gr = New-Object Windows.Controls.Grid; $gr.VerticalAlignment = 'Center'
+  $tb = New-Object Windows.Controls.TextBlock; $tb.FontSize = $size; $tb.HorizontalAlignment = 'Center'; $tb.VerticalAlignment = 'Center'; Set-IconText $tb $g; [void]$gr.Children.Add($tb)
+  if (-not (Test-Glyph $g)) {
+    $im = New-Object Windows.Controls.Image; $im.Width = $size * 1.25; $im.Height = $size * 1.25; [Windows.Media.RenderOptions]::SetBitmapScalingMode($im, 'HighQuality'); [void]$gr.Children.Add($im)
+    $hx = @(Get-EmoHex $g); $full = $hx -join '-'; $nofe = @($hx | Where-Object { $_ -ne 'fe0f' }) -join '-'; $key = "emo-$full"
+    if (-not $script:webImgs[$key]) { $script:webImgs[$key] = New-Object Collections.ArrayList }; [void]$script:webImgs[$key].Add($im)
+    $f = Get-IcoFile $key
+    if (Test-Path $f) { $im.Source = Load-Bmp $f; if ($im.Source) { $tb.Visibility = 'Hidden' } }
+    elseif (-not $script:icoAsked[$key]) {
+      $script:icoAsked[$key] = $true
+      [void]$script:icoQueue.Add(@{ key = $key; file = $f; urls = @("https://cdn.jsdelivr.net/npm/@lobehub/fluent-emoji-3d/assets/$full.webp", "https://cdn.jsdelivr.net/npm/@lobehub/fluent-emoji-3d/assets/$nofe.webp", "https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/72x72/$nofe.png") })
+      $icoKick.Stop(); $icoKick.Start()
+    }
+  }
+  @{ El = $gr; Tb = $tb }
+}
+function Get-PresetIcon($p) { if ($p.emoji) { [string]$p.emoji } elseif ($p.icone) { [string][char][int]$p.icone } else { [string][char]0xE734 } }
+if (-not ('EmoKey' -as [type])) { Add-Type 'using System; using System.Runtime.InteropServices; public static class EmoKey { [DllImport("user32.dll")] static extern void keybd_event(byte k, byte s, uint f, UIntPtr e); public static void Open() { keybd_event(0x5B,0,0,UIntPtr.Zero); keybd_event(0xBE,0,0,UIntPtr.Zero); keybd_event(0xBE,0,2,UIntPtr.Zero); keybd_event(0x5B,0,2,UIntPtr.Zero); } }' }
 $editContent = New-Object Windows.Controls.StackPanel
 function New-Lbl($t) { $l = New-Object Windows.Controls.TextBlock; $l.Text = $t; $l.FontSize = 13; $l.Margin = '0,0,0,6'; $l }
-[void]$editContent.Children.Add((New-Lbl 'Nome'))
-$tbName = New-Object Windows.Controls.TextBox; $tbName.Height = 32; $tbName.VerticalContentAlignment = 'Center'; [void]$editContent.Children.Add($tbName)
-$saveErr = New-Object Windows.Controls.TextBlock; $saveErr.FontSize = 12; $saveErr.Foreground = Br '#C42B1C'; $saveErr.Margin = '2,6,0,0'; $saveErr.Visibility = 'Collapsed'; [void]$editContent.Children.Add($saveErr)
-$icoL = New-Lbl 'Ícone'; $icoL.Margin = '0,16,0,6'; [void]$editContent.Children.Add($icoL)
-$icoRow = New-Object Windows.Controls.Primitives.UniformGrid; $icoRow.Columns = 6; $icoRow.HorizontalAlignment = 'Left'
-[void]$editContent.Children.Add($icoRow)
-$script:icoBtns = New-Object Collections.ArrayList; $script:saveGlyph = 0xE734
-foreach ($g in 0xE734, 0xEB51, 0xE7FC, 0xE943, 0xE8D6, 0xE714, 0xE8F1, 0xE77B, 0xE7C3, 0xE945, 0xE913, 0xEA18) {
-  $ib = New-Object Windows.Controls.Border; $ib.Width = 44; $ib.Height = 40; $ib.CornerRadius = 6; $ib.Margin = '0,0,6,6'; $ib.Cursor = 'Hand'; $ib.BorderThickness = 1; $ib.BorderBrush = Br $T.Line; $ib.Background = Br $T.Seg
-  $it = New-Object Windows.Controls.TextBlock; $it.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $it.FontSize = 16; $it.Text = [char]$g; $it.HorizontalAlignment = 'Center'; $it.VerticalAlignment = 'Center'; $ib.Child = $it
-  $ib.Tag = $g; $ib.Add_MouseLeftButtonUp({ param($x) Set-SaveGlyph $x.Tag })
-  $ib.Add_MouseEnter({ param($x) if ($x.Tag -ne $script:saveGlyph) { CAnim $x.Background $T.Hover 120 } }); $ib.Add_MouseLeave({ param($x) if ($x.Tag -ne $script:saveGlyph) { CAnim $x.Background $T.Seg 200 } })
-  [void]$script:icoBtns.Add($ib); [void]$icoRow.Children.Add($ib)
+# Linha de cima: prévia grande do ícone ao lado do nome
+$topG = New-Object Windows.Controls.DockPanel
+$prevB = New-Object Windows.Controls.Border; $prevB.Width = 64; $prevB.Height = 64; $prevB.CornerRadius = 12; $prevB.Background = New-Object Windows.Media.SolidColorBrush $accTint; $prevB.BorderThickness = 1; $prevB.BorderBrush = Br $T.Acc; $prevB.Margin = '0,0,14,0'; $prevB.VerticalAlignment = 'Bottom'
+$prevT = New-Object Windows.Controls.TextBlock
+[Windows.Controls.DockPanel]::SetDock($prevB, 'Left'); [void]$topG.Children.Add($prevB)
+$nameSp = New-Object Windows.Controls.StackPanel; $nameSp.VerticalAlignment = 'Bottom'
+[void]$nameSp.Children.Add((New-Lbl 'Nome'))
+$tbName = New-Object Windows.Controls.TextBox; $tbName.Height = 34; $tbName.VerticalContentAlignment = 'Center'; [void]$nameSp.Children.Add($tbName)
+[void]$topG.Children.Add($nameSp); [void]$editContent.Children.Add($topG)
+$saveErr = New-Object Windows.Controls.TextBlock; $saveErr.FontSize = 12; $saveErr.Foreground = Br '#C42B1C'; $saveErr.Margin = '78,6,0,0'; $saveErr.Visibility = 'Collapsed'; [void]$editContent.Children.Add($saveErr)
+# Abas: símbolos do Windows ou emojis
+$icoHead = New-Object Windows.Controls.DockPanel; $icoHead.Margin = '0,18,0,8'
+$icoL = New-Lbl 'Ícone'; $icoL.Margin = '0'; $icoL.VerticalAlignment = 'Center'
+$icoTabs = New-Seg @('Símbolos', 'Emojis') { param($i, $prev) Show-IcoTab $i }
+[Windows.Controls.DockPanel]::SetDock($icoTabs.Root, 'Right'); [void]$icoHead.Children.Add($icoTabs.Root); [void]$icoHead.Children.Add($icoL)
+[void]$editContent.Children.Add($icoHead)
+$script:icoBtns = New-Object Collections.ArrayList; $script:saveGlyph = [string][char]0xE734
+function New-IcoGrid($list, [bool]$emoji) {
+  $gr = New-Object Windows.Controls.Primitives.UniformGrid; $gr.Columns = 8; $gr.HorizontalAlignment = 'Center'
+  foreach ($g in $list) {
+    $ib = New-Object Windows.Controls.Border; $ib.Width = 40; $ib.Height = 38; $ib.CornerRadius = 6; $ib.Margin = '2'; $ib.Cursor = 'Hand'; $ib.BorderThickness = 1; $ib.BorderBrush = Br $T.Line; $ib.Background = Br $T.Seg
+    $ie = New-IconEl $g $(if ($emoji) { 18 } else { 16 }); $ie.El.HorizontalAlignment = 'Center'; $ib.Child = $ie.El; $ib.Resources['tb'] = $ie.Tb
+    $ib.Tag = $g; $ib.Add_MouseLeftButtonUp({ param($x) Set-SaveGlyph $x.Tag })
+    $ib.Add_MouseEnter({ param($x) if ($x.Tag -ne $script:saveGlyph) { CAnim $x.Background $T.Hover 120 } }); $ib.Add_MouseLeave({ param($x) if ($x.Tag -ne $script:saveGlyph) { CAnim $x.Background $T.Seg 200 } })
+    [void]$script:icoBtns.Add($ib); [void]$gr.Children.Add($ib)
+  }
+  $gr
 }
+$symList = @(0xE734, 0xEB51, 0xE7FC, 0xE943, 0xE8D6, 0xE714, 0xE8F1, 0xE77B, 0xE7C3, 0xE945, 0xE913, 0xEA18, 0xE774, 0xE72E, 0xE7F4, 0xE8EF, 0xE8B7, 0xE80F, 0xE821, 0xE722, 0xE7B8, 0xE90F, 0xE9D9, 0xE8C8) | ForEach-Object { [string][char]$_ }
+$emoList = @(0x1F9EA, 0x1F6E1, 0x1F680, 0x1F3AE, 0x1F4BB, 0x1F310, 0x1F512, 0x1F9F0, 0x1F41E, 0x1F525, 0x2B50, 0x1F4E6, 0x1F3B5, 0x1F3AC, 0x1F4DA, 0x1F4BC, 0x1F527, 0x1F9E0, 0x1F47E, 0x1F575, 0x1F52C, 0x1F3E0, 0x1F4F7, 0x2764) | ForEach-Object { [char]::ConvertFromUtf32($_) }
+$symGrid = New-IcoGrid $symList $false; [void]$editContent.Children.Add($symGrid)
+$emoBox = New-Object Windows.Controls.StackPanel; $emoBox.Visibility = 'Collapsed'
+$emoHold = New-Object Windows.Controls.ContentControl; $emoHold.Focusable = $false; [void]$emoBox.Children.Add($emoHold)
+$emoOther = New-Object Windows.Controls.DockPanel; $emoOther.Margin = '4,10,4,0'
+$emoL = New-Object Windows.Controls.TextBlock; $emoL.Text = 'Outro emoji:'; $emoL.VerticalAlignment = 'Center'; $emoL.Margin = '0,0,8,0'; [Windows.Controls.DockPanel]::SetDock($emoL, 'Left'); [void]$emoOther.Children.Add($emoL)
+$bEmoPanel = New-Object Windows.Controls.Button; $bEmoPanel.Content = 'Abrir emojis do Windows'; $bEmoPanel.Margin = '8,0,0,0'; $bEmoPanel.Padding = '10,4'; [Windows.Controls.DockPanel]::SetDock($bEmoPanel, 'Right'); [void]$emoOther.Children.Add($bEmoPanel)
+$tbEmo = New-Object Windows.Controls.TextBox; $tbEmo.Height = 30; $tbEmo.VerticalContentAlignment = 'Center'; $tbEmo.FontFamily = 'Segoe UI Emoji'; $tbEmo.FontSize = 15; [void]$emoOther.Children.Add($tbEmo)
+[void]$emoBox.Children.Add($emoOther)
+$emoHint = New-Object Windows.Controls.TextBlock; $emoHint.Style = $subStyle; $emoHint.FontSize = 11; $emoHint.Margin = '4,6,4,0'; $emoHint.TextWrapping = 'Wrap'; $emoHint.Text = 'Dica: com o cursor na caixa, Windows + ponto (.) abre o painel de emojis.'
+[void]$emoBox.Children.Add($emoHint)
+[void]$editContent.Children.Add($emoBox)
+$tbEmo.Add_TextChanged({ $t = $tbEmo.Text.Trim(); if ($t) { $e = [Globalization.StringInfo]::GetNextTextElement($t); if (-not (Test-Glyph $e)) { Set-SaveGlyph $e } } })
+$bEmoPanel.Add_Click({ $tbEmo.Focus() | Out-Null; $tbEmo.Text = ''; $w.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Input, [Action]{ [EmoKey]::Open() }) | Out-Null })
+function Show-IcoTab([int]$i) { $symGrid.Visibility = $(if ($i -eq 0) { 'Visible' } else { 'Collapsed' }); $emoBox.Visibility = $(if ($i -eq 1) { 'Visible' } else { 'Collapsed' }) }
 function Set-SaveGlyph($g) {
-  $script:saveGlyph = $g
-  foreach ($b in $script:icoBtns) { $on = ($b.Tag -eq $g); CAnim $b.Background $(if ($on) { $accTint } else { Col $T.Seg }) 160; CAnim $b.BorderBrush $(if ($on) { $T.Acc } else { $T.Line }) 160; $b.Child.Foreground = Br $(if ($on) { $T.Acc } else { $T.Fg }) }
+  $script:saveGlyph = [string]$g; $pe = New-IconEl $script:saveGlyph 28; $pe.Tb.Foreground = Br $T.Acc; $pe.El.HorizontalAlignment = 'Center'; $prevB.Child = $pe.El
+  foreach ($b in $script:icoBtns) { $on = ($b.Tag -eq $g); CAnim $b.Background $(if ($on) { $accTint } else { Col $T.Seg }) 160; CAnim $b.BorderBrush $(if ($on) { $T.Acc } else { $T.Line }) 160; if (Test-Glyph $b.Tag) { $b.Resources['tb'].Foreground = Br $(if ($on) { $T.Acc } else { $T.Fg }) } }
 }
 
 # Sistema
@@ -579,11 +633,30 @@ $fPh = New-Object Windows.Controls.TextBlock; $fPh.Text = 'Buscar app'; $fPh.Fon
 $findEmpty = New-Object Windows.Controls.TextBlock; $findEmpty.Style = $subStyle; $findEmpty.Margin = '10,6,10,8'; $findEmpty.Visibility = 'Collapsed'
 [void]$sAp.Rows.Children.Add($findEmpty)
 # Sugestões rápidas sob a busca (só as que ainda não estão na lista)
-$suggBox = New-Object Windows.Controls.WrapPanel; $suggBox.Margin = '10,0,10,6'
+$suggBox = New-Object Windows.Controls.WrapPanel; $suggBox.Margin = '36,2,10,4'
+function New-GroupTitle($title, $sub, $glyph) {
+  $g = New-Object Windows.Controls.DockPanel; $g.Margin = '10,12,10,4'
+  $ic = New-Object Windows.Controls.TextBlock; $ic.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $ic.Text = $glyph; $ic.FontSize = 16; $ic.Foreground = Br $T.Acc; $ic.Margin = '0,1,10,0'; $ic.VerticalAlignment = 'Top'
+  [Windows.Controls.DockPanel]::SetDock($ic, 'Left'); [void]$g.Children.Add($ic)
+  $sp = New-Object Windows.Controls.StackPanel
+  $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = $title; $t1.FontSize = 14; $t1.FontWeight = 'SemiBold'; [void]$sp.Children.Add($t1)
+  $t2 = New-Object Windows.Controls.TextBlock; $t2.Text = $sub; $t2.Style = $subStyle; $t2.FontSize = 12; $t2.TextWrapping = 'Wrap'; [void]$sp.Children.Add($t2)
+  [void]$g.Children.Add($sp); $g
+}
+[void]$sAp.Rows.Children.Add((New-GroupTitle 'Baixados dentro do Sandbox' 'Instalados na versão mais recente toda vez que o Sandbox abre. Precisam de internet.' ([char]0xE896)))
 [void]$sAp.Rows.Children.Add($suggBox)
+# Sem internet: a lista continua visível (apagada) e um aviso diz por que nada será instalado
 $appNote = New-Panel
-$nt = New-Object Windows.Controls.TextBlock; $nt.Style = $subStyle; $nt.Margin = '10,10'; $nt.Text = 'Ligue a Internet para escolher apps.'
-[void]$appNote.Children.Add($nt); [void]$sAp.Rows.Children.Add($appNote)
+$netWarn = New-Object Windows.Controls.Border; $netWarn.CornerRadius = 8; $netWarn.Padding = '12,10'; $netWarn.Margin = '8,4,8,6'; $netWarn.BorderThickness = 1
+$wc = Col $(if ($dark) { '#FCE100' } else { '#9D5D00' }); $netWarn.Background = New-Object Windows.Media.SolidColorBrush ([Windows.Media.Color]::FromArgb(0x1A, $wc.R, $wc.G, $wc.B)); $netWarn.BorderBrush = New-Object Windows.Media.SolidColorBrush ([Windows.Media.Color]::FromArgb(0x66, $wc.R, $wc.G, $wc.B))
+$nwD = New-Object Windows.Controls.DockPanel
+$bNetOn = New-Object Windows.Controls.Button; $bNetOn.Content = 'Ligar a Internet'; $bNetOn.Padding = '12,4'; $bNetOn.VerticalAlignment = 'Center'; $bNetOn.Margin = '10,0,0,0'
+[Windows.Controls.DockPanel]::SetDock($bNetOn, 'Right'); [void]$nwD.Children.Add($bNetOn)
+$nwI = New-Object Windows.Controls.TextBlock; $nwI.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $nwI.Text = [char]0xE7BA; $nwI.FontSize = 16; $nwI.Foreground = New-Object Windows.Media.SolidColorBrush $wc; $nwI.Margin = '0,1,10,0'; $nwI.VerticalAlignment = 'Top'
+[Windows.Controls.DockPanel]::SetDock($nwI, 'Left'); [void]$nwD.Children.Add($nwI)
+$nt = New-Object Windows.Controls.TextBlock; $nt.TextWrapping = 'Wrap'; $nt.FontSize = 12; $nt.Text = 'A Internet está desligada, então nenhum app desta lista será instalado. Você pode escolher os apps agora; eles só entram quando a Internet estiver ligada.'
+[void]$nwD.Children.Add($nt); $netWarn.Child = $nwD; [void]$appNote.Children.Add($netWarn); [void]$sAp.Rows.Children.Add($appNote)
+$bNetOn.Add_Click({ $sNet.IsChecked = $true; Update-Ui; Show-Toast 'Internet ligada' })
 $appPanel = New-Panel; [void]$sAp.Rows.Children.Add($appPanel)
 $buscaSeg = New-Seg @('Google', 'DuckDuckGo') { param($i, $prev) Update-Ui }
 $bRow = Add-Row $sAp 'Buscador dos navegadores' 'Firefox e Chrome abrem direto nele, sem telas de boas-vindas' $buscaSeg.Root $appPanel
@@ -595,20 +668,23 @@ $icoDir = Join-Path $dataDir 'icones'
 $script:webImgs = @{}; $script:icoQueue = New-Object Collections.ArrayList; $script:icoAsked = @{}
 function Get-IcoFile($key) { Join-Path $icoDir (($key -replace '[^\w\.-]', '_') + '.png') }
 function Load-Bmp($f) { try { $b = New-Object Windows.Media.Imaging.BitmapImage; $b.BeginInit(); $b.UriSource = [Uri]$f; $b.CacheOption = 'OnLoad'; $b.DecodePixelWidth = 32; $b.EndInit(); $b.Freeze(); $b } catch { $null } }
-function New-WebIcon($key, $dom, $id) {
+function New-WebIcon($key, $dom, $id, $url = $null) {
   $g = New-Object Windows.Controls.Grid; $g.Width = 16; $g.Height = 16; $g.VerticalAlignment = 'Center'
   $fb = New-Object Windows.Controls.TextBlock; $fb.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $fb.Text = [char]0xE74C; $fb.FontSize = 14; $fb.Foreground = Br $T.Sub; [void]$g.Children.Add($fb)
   $im = New-Object Windows.Controls.Image; $im.Width = 16; $im.Height = 16; [Windows.Media.RenderOptions]::SetBitmapScalingMode($im, 'HighQuality'); [void]$g.Children.Add($im)
   if (-not $script:webImgs[$key]) { $script:webImgs[$key] = New-Object Collections.ArrayList }; [void]$script:webImgs[$key].Add($im)
   $f = Get-IcoFile $key
   if (Test-Path $f) { $im.Source = Load-Bmp $f; if ($im.Source) { $fb.Visibility = 'Collapsed' } }
-  elseif (-not $script:icoAsked[$key]) { $script:icoAsked[$key] = $true; [void]$script:icoQueue.Add(@{ key = $key; dom = $dom; id = $id; file = $f }); $icoKick.Stop(); $icoKick.Start() }
+  elseif (-not $script:icoAsked[$key]) { $script:icoAsked[$key] = $true; [void]$script:icoQueue.Add(@{ key = $key; dom = $dom; id = $id; file = $f; url = $url }); $icoKick.Stop(); $icoKick.Start() }
   $g
 }
 $icoScript = { param($items, $dir)
-  [Console]::OutputEncoding = [Text.Encoding]::UTF8; [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
+  [Console]::OutputEncoding = [Text.Encoding]::UTF8; [Net.ServicePointManager]::SecurityProtocol = 'Tls12'; Add-Type -AssemblyName PresentationCore
+  function Test-Img($f) { try { $st = [IO.File]::OpenRead($f); try { $d = [Windows.Media.Imaging.BitmapDecoder]::Create($st, 'None', 'OnLoad'); $d.Frames.Count -gt 0 } finally { $st.Close() } } catch { $false } }
   New-Item -ItemType Directory -Force $dir | Out-Null
   foreach ($it in $items) {
+    if ($it.urls) { $ok = $false; foreach ($u in $it.urls) { try { Invoke-WebRequest $u -OutFile $it.file -UseBasicParsing -TimeoutSec 8 -ErrorAction Stop; if (Test-Img $it.file) { $ok = $true; break } } catch {} }; if (-not $ok) { Remove-Item $it.file -ErrorAction SilentlyContinue }; @{ key = $it.key; dom = $null; ok = $ok }; continue }
+    if ($it.url) { try { Invoke-WebRequest $it.url -OutFile $it.file -UseBasicParsing -TimeoutSec 8 -ErrorAction Stop; @{ key = $it.key; dom = $null; ok = $true }; continue } catch {} }
     $dom = $it.dom
     if (-not $dom -and $it.id) {
       $info = @(winget show --id $it.id --exact --source winget --accept-source-agreements --disable-interactivity 2>$null)
@@ -639,7 +715,7 @@ $icoPoll.Add_Tick({
     if ($r.dom) { foreach ($a in $script:pcApps) { if ($a.id -eq $r.key -and -not $a.dom) { $a.dom = $r.dom; $chg = $true } } }
     if (-not $r.ok) { continue }
     $bmp = Load-Bmp (Get-IcoFile $r.key); if (-not $bmp) { continue }
-    foreach ($im in @($script:webImgs[$r.key])) { if ($im) { $im.Source = $bmp; $im.Parent.Children[0].Visibility = 'Collapsed' } }
+    foreach ($im in @($script:webImgs[$r.key])) { if ($im) { $im.Source = $bmp; $im.Parent.Children[0].Visibility = 'Hidden' } }
   }
   if ($chg) { Save-PcApps }
   if ($script:icoQueue.Count) { $icoKick.Start() }
@@ -671,7 +747,8 @@ $appSw = @{}; $pinCb = @{}
 $catDom = @{ 'Firefox' = 'www.firefox.com'; 'Chrome' = 'chrome.com'; 'WinRAR' = 'www.win-rar.com' }
 foreach ($a in $catalog) {
   $pin = New-Object Windows.Controls.CheckBox; $s = New-Sw
-  $row = New-AppRow $a.n $a.d (New-WebIcon "cat-$($a.n)" $catDom[$a.n] $null) $pin $s $estSecs[$a.n]
+  $row = New-AppRow $a.n ($a.d + ' (botão direito: opções)') (New-WebIcon "cat-$($a.n)" $catDom[$a.n] $null) $pin $s $estSecs[$a.n]
+  $row.Add_MouseRightButtonUp({ param($x, $e) $e.Handled = $true; Show-AppMenu $x.Tag })
   [void]$appPanel.Children.Add($row)
   $appSw[$a.n] = $s; $pinCb[$a.n] = $pin; $rowOf[$a.n] = $row
 }
@@ -713,25 +790,33 @@ $pcFile = "$dataDir\apps-pc.json"
 $script:pcApps = New-Object Collections.ArrayList
 try { $pcJ = Get-Content $pcFile -Raw -Encoding utf8 -ErrorAction Stop | ConvertFrom-Json; foreach ($x in $pcJ) { if ($x.n) { [void]$script:pcApps.Add(@{ n = $x.n; id = $x.id; pasta = $x.pasta; exe = $x.exe; arquivo = $x.arquivo; ico = $x.ico; cat = $x.cat; dom = $x.dom }) } } } catch {}
 $pcSw = @{}; $pcPin = @{}
-$pcHead = New-Object Windows.Controls.Border; $pcHead.CornerRadius = 5; $pcHead.Padding = '10,7'; $pcHead.Margin = '0,4,0,0'; $pcHead.Background = Br '#00000000'; $pcHead.Cursor = 'Hand'
+$pcBox = New-Object Windows.Controls.Border; $pcBox.CornerRadius = 8; $pcBox.Margin = '4,18,4,4'; $pcBox.Padding = '4'; $pcBox.Background = Br $T.Seg
+$pcBoxSp = New-Object Windows.Controls.StackPanel; $pcBox.Child = $pcBoxSp
+$pcHead = New-Object Windows.Controls.Border; $pcHead.CornerRadius = 6; $pcHead.Padding = '8,8'; $pcHead.Background = Br '#00000000'; $pcHead.Cursor = 'Hand'
 $pcHead.Add_MouseEnter({ param($x) CAnim $x.Background $T.Hover 160 }); $pcHead.Add_MouseLeave({ param($x) CAnim $x.Background '#00000000' 260 })
 $phD = New-Object Windows.Controls.DockPanel
-$chev = New-Object Windows.Controls.TextBlock; $chev.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $chev.Text = [char]0xE70D; $chev.FontSize = 12; $chev.VerticalAlignment = 'Center'
+$chev = New-Object Windows.Controls.TextBlock; $chev.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $chev.Text = [char]0xE70D; $chev.FontSize = 12; $chev.VerticalAlignment = 'Top'; $chev.Margin = '12,4,2,0'
 $chev.RenderTransformOrigin = '0.5,0.5'; $chevRot = New-Object Windows.Media.RotateTransform; $chev.RenderTransform = $chevRot
 [Windows.Controls.DockPanel]::SetDock($chev, 'Right'); [void]$phD.Children.Add($chev)
-$phSp = New-Object Windows.Controls.StackPanel; $phSp.Orientation = 'Horizontal'
-$phG = New-Object Windows.Controls.TextBlock; $phG.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $phG.Text = [char]0xE7F4; $phG.FontSize = 14; $phG.Width = 16; $phG.Foreground = Br $T.Sub; $phG.VerticalAlignment = 'Center'
-$phT = New-Object Windows.Controls.TextBlock; $phT.Text = 'Do seu PC'; $phT.Margin = '10,0,0,0'; $phT.VerticalAlignment = 'Center'
+$phSp = New-Object Windows.Controls.DockPanel
+$phG = New-Object Windows.Controls.TextBlock; $phG.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $phG.Text = [char]0xE7F4; $phG.FontSize = 16; $phG.Foreground = Br $T.Acc; $phG.Margin = '0,1,10,0'; $phG.VerticalAlignment = 'Top'
+[Windows.Controls.DockPanel]::SetDock($phG, 'Left'); [void]$phSp.Children.Add($phG)
+$phTx = New-Object Windows.Controls.StackPanel
+$phL1 = New-Object Windows.Controls.StackPanel; $phL1.Orientation = 'Horizontal'
+$phT = New-Object Windows.Controls.TextBlock; $phT.Text = 'Apps do seu PC'; $phT.FontSize = 14; $phT.FontWeight = 'SemiBold'; $phT.VerticalAlignment = 'Center'
 $pcCount = New-Object Windows.Controls.TextBlock; $pcCount.Style = $subStyle; $pcCount.FontSize = 12; $pcCount.Margin = '10,0,0,0'; $pcCount.VerticalAlignment = 'Center'
-[void]$phSp.Children.Add($phG); [void]$phSp.Children.Add($phT); [void]$phSp.Children.Add($pcCount); [void]$phD.Children.Add($phSp); $pcHead.Child = $phD
-[void]$sAp.Rows.Children.Add($pcHead)
-$pcBody = New-Panel; $pcBody.Margin = '16,0,0,0'; [void]$sAp.Rows.Children.Add($pcBody)
+[void]$phL1.Children.Add($phT); [void]$phL1.Children.Add($pcCount); [void]$phTx.Children.Add($phL1)
+$phSub = New-Object Windows.Controls.TextBlock; $phSub.Style = $subStyle; $phSub.FontSize = 12; $phSub.TextWrapping = 'Wrap'; $phSub.Text = 'Programas que já estão instalados no seu PC. Funcionam até sem internet: o Sandbox usa a pasta deles, só leitura.'
+[void]$phTx.Children.Add($phSub); [void]$phSp.Children.Add($phTx); [void]$phD.Children.Add($phSp); $pcHead.Child = $phD
+[void]$pcBoxSp.Children.Add($pcHead)
+$pcBody = New-Panel; [void]$pcBoxSp.Children.Add($pcBody)
+[void]$sAp.Rows.Children.Add($pcBox)
 $pcBtns = New-Object Windows.Controls.WrapPanel; $pcBtns.Margin = '10,2,10,6'
 $bAddPc = New-Object Windows.Controls.Button; $bAddPc.Content = 'Adicionar app...'; $bAddPc.Margin = '0,0,6,4'
 $bScan = New-Object Windows.Controls.Button; $bScan.Content = 'Procurar apps relevantes'; $bScan.Margin = '0,0,6,4'
 [void]$pcBtns.Children.Add($bAddPc); [void]$pcBtns.Children.Add($bScan); [void]$pcBody.Children.Add($pcBtns)
 $pcStatus = New-Object Windows.Controls.TextBlock; $pcStatus.Style = $subStyle; $pcStatus.Margin = '10,0,10,6'
-$pcStatus.Text = 'Escolha um programa ou instalador do seu PC, ou deixe o launcher achar os mais relevantes. Quando dá, o app é baixado de novo lá dentro; se não der, usa a pasta dele do seu PC, só leitura.'
+$pcStatus.Text = 'Use "Adicionar app..." para escolher um programa ou instalador, ou "Procurar apps relevantes" para o launcher achar os principais. Com internet, o app é baixado de novo lá dentro; sem internet, usa a pasta do seu PC.'
 [void]$pcBody.Children.Add($pcStatus)
 $pcList = New-Object Windows.Controls.StackPanel; [void]$pcBody.Children.Add($pcList)
 $script:pcOpen = $false
@@ -780,7 +865,16 @@ function Show-CatMenu($anchor, $n) {
     @{ g = $catGlyph[$ct]; t = $ct; d = $(if ($ct -eq $cur) { 'Categoria atual' } else { 'Mover para cá' }); off = ($ct -eq $cur); v = @($n, $ct)
        a = { param($v) $a = $script:pcApps | Where-Object { $_.n -eq $v[0] } | Select-Object -First 1; $a.cat = $v[1]; Save-PcApps; Render-PcApps; Update-Ui } }
   }
-  $items = @($items) + @(@{ g = [char]0xE74D; t = 'Tirar da lista'; d = 'Não aparece mais aqui'; danger = $true; v = $n; a = { param($v) Remove-PcApp $v } })
+  $items = @($items) + @(@{ g = [char]0xE718; t = $(if ($pcPin[$n].IsChecked) { 'Desafixar da barra' } else { 'Fixar na barra de tarefas' }); d = 'Barra de tarefas do Sandbox'; v = $n; a = { param($v) $pcPin[$v].IsChecked = -not $pcPin[$v].IsChecked; Update-Ui } }) + @(@{ g = [char]0xE74D; t = 'Tirar da lista'; d = 'Não aparece mais aqui'; danger = $true; v = $n; a = { param($v) Remove-PcApp $v } })
+  Show-Sheet $n $items
+}
+function Show-AppMenu($n) {
+  $sw = $(if ($appSw[$n]) { $appSw[$n] } else { $pcSw[$n] }); $pn = $(if ($pinCb[$n]) { $pinCb[$n] } else { $pcPin[$n] })
+  $items = @(
+    @{ g = [char]0xE73E; t = $(if ($sw.IsChecked) { 'Não levar para o Sandbox' } else { 'Levar para o Sandbox' }); d = 'O mesmo que a chave da linha'; v = $sw; a = { param($v) $v.IsChecked = -not $v.IsChecked; Update-Ui } }
+    @{ g = [char]0xE718; t = $(if ($pn.IsChecked) { 'Desafixar da barra' } else { 'Fixar na barra de tarefas' }); d = 'Barra de tarefas do Sandbox'; v = $pn; a = { param($v) $v.IsChecked = -not $v.IsChecked; Update-Ui } }
+  )
+  if (-not $appSw[$n]) { $items += @{ g = [char]0xE74D; t = 'Tirar da lista'; d = 'Não aparece mais aqui'; danger = $true; v = $n; a = { param($v) Remove-PcApp $v } } }
   Show-Sheet $n $items
 }
 function Remove-PcApp($n) { $script:pcApps.Remove(($script:pcApps | Where-Object { $_.n -eq $n } | Select-Object -First 1)); Save-PcApps; Render-PcApps; Update-Ui }
@@ -796,22 +890,12 @@ function Render-PcApps {
     $hdr = New-Object Windows.Controls.TextBlock; $hdr.Text = $ct; $hdr.FontSize = 12; $hdr.FontWeight = 'SemiBold'; $hdr.Foreground = Br $T.Sub; $hdr.Margin = '10,10,0,2'
     [void]$pcList.Children.Add($hdr); $script:pcHdrs[$ct] = @{ H = $hdr; Names = @($grp | ForEach-Object { $_.n }) }
     foreach ($a in $grp) {
-      $bd = New-Object Windows.Controls.Border; $bd.CornerRadius = 5; $bd.Padding = '10,4'; $bd.Background = Br '#00000000'; $bd.ToolTip = (Get-PcDesc $a) + ' (botão direito: opções)'; $bd.Tag = $a.n
-      $dp = New-Object Windows.Controls.DockPanel
-      $right = New-Object Windows.Controls.StackPanel; $right.Orientation = 'Horizontal'; $right.VerticalAlignment = 'Center'
-      $pin = New-Object Windows.Controls.CheckBox; $pin.VerticalAlignment = 'Center'; $pin.Margin = '0,0,12,0'; $pin.ToolTip = 'Fixar na barra de tarefas'
-      $pg = New-Object Windows.Controls.TextBlock; $pg.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $pg.Text = [char]0xE718; $pg.FontSize = 12; $pin.Content = $pg
-      $s = New-Sw
-      [void]$right.Children.Add($pin); [void]$right.Children.Add($s)
-      [Windows.Controls.DockPanel]::SetDock($right, 'Right'); [void]$dp.Children.Add($right)
-      $left = New-Object Windows.Controls.StackPanel; $left.Orientation = 'Horizontal'; $left.VerticalAlignment = 'Center'
+      $pin = New-Object Windows.Controls.CheckBox; $s = New-Sw
       $src = Get-PcIcon $a
-      if ($src) { $im = New-Object Windows.Controls.Image; $im.Source = $src; $im.Width = 16; $im.Height = 16; [Windows.Media.RenderOptions]::SetBitmapScalingMode($im, 'HighQuality'); [void]$left.Children.Add($im) }
-      else { $gl = New-Object Windows.Controls.TextBlock; $gl.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $gl.Text = [char]0xE74C; $gl.FontSize = 14; $gl.Width = 16; $gl.Foreground = Br $T.Sub; [void]$left.Children.Add($gl) }
-      $nt = New-Object Windows.Controls.TextBlock; $nt.Text = $a.n; $nt.Margin = '10,0,0,0'; $nt.VerticalAlignment = 'Center'; $nt.TextTrimming = 'CharacterEllipsis'; [void]$left.Children.Add($nt)
-      [void]$dp.Children.Add($left); $bd.Child = $dp
-      $bd.Add_MouseEnter({ param($x) CAnim $x.Background $T.Hover 160 })
-      $bd.Add_MouseLeave({ param($x) CAnim $x.Background '#00000000' 260 })
+      if ($src) { $icon = New-Object Windows.Controls.Image; $icon.Source = $src; $icon.Width = 16; $icon.Height = 16; $icon.VerticalAlignment = 'Center'; [Windows.Media.RenderOptions]::SetBitmapScalingMode($icon, 'HighQuality') }
+      else { $icon = New-Object Windows.Controls.TextBlock; $icon.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $icon.Text = [char]0xE74C; $icon.FontSize = 14; $icon.Width = 16; $icon.Foreground = Br $T.Sub; $icon.VerticalAlignment = 'Center' }
+      $secs = $(if ($a.arquivo) { 60 } elseif ($a.id) { 60 } else { 5 })
+      $bd = New-AppRow $a.n ((Get-PcDesc $a) + ' (botão direito: opções)') $icon $pin $s $secs
       $bd.Add_MouseRightButtonUp({ param($x, $e) $e.Handled = $true; Show-CatMenu $x $x.Tag })
       [void]$pcList.Children.Add($bd)
       $rowOf["pc:$($a.n)"] = $bd
@@ -824,8 +908,8 @@ function Render-PcApps {
   $extraPanel.Children.Clear()
   foreach ($a in @($script:pcApps | Where-Object { Test-Extra $_ } | Sort-Object { $_.n })) {
     $pin = New-Object Windows.Controls.CheckBox; $s = New-Sw
-    $row = New-AppRow $a.n "Do winget: $($a.id) (botão direito: tirar da lista)" (New-WebIcon $a.id $a.dom $a.id) $pin $s 60
-    $row.Add_MouseRightButtonUp({ param($x, $e) $e.Handled = $true; Show-Sheet $x.Tag @(@{ g = [char]0xE74D; t = 'Tirar da lista'; d = 'Não aparece mais aqui'; danger = $true; v = $x.Tag; a = { param($v) Remove-PcApp $v } }) })
+    $row = New-AppRow $a.n "Do winget: $($a.id) (botão direito: opções)" (New-WebIcon $a.id $a.dom $a.id) $pin $s 60
+    $row.Add_MouseRightButtonUp({ param($x, $e) $e.Handled = $true; Show-AppMenu $x.Tag })
     [void]$extraPanel.Children.Add($row); $rowOf["pc:$($a.n)"] = $row
     if ($keep[$a.n]) { $s.IsChecked = $keep[$a.n][0]; $pin.IsChecked = $keep[$a.n][1] }
     $s.Add_Click({ Update-Ui }); $pin.Add_Click({ Update-Ui })
@@ -1080,8 +1164,9 @@ function Show-Sheet($title, $items) {
   foreach ($it in $items) {
     $bd = New-Object Windows.Controls.Border; $bd.CornerRadius = 6; $bd.Padding = '10,9'; $bd.Margin = '2'; $bd.Background = Br '#00000000'; $bd.Cursor = 'Hand'
     $dp = New-Object Windows.Controls.DockPanel
-    $gl = New-Object Windows.Controls.TextBlock; $gl.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $gl.Text = $it.g; $gl.FontSize = 16; $gl.Width = 22; $gl.VerticalAlignment = 'Center'
-    $gl.Foreground = Br $(if ($it.danger) { '#C42B1C' } else { $T.Acc }); [Windows.Controls.DockPanel]::SetDock($gl, 'Left'); [void]$dp.Children.Add($gl)
+    if ($it.img) { $gl = $it.img; $gl.VerticalAlignment = 'Center'; $gl.Margin = '0,0,4,0' }
+    else { $gl = New-Object Windows.Controls.TextBlock; $gl.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $gl.Text = $it.g; $gl.FontSize = 16; $gl.Width = 22; $gl.VerticalAlignment = 'Center'; $gl.Foreground = Br $(if ($it.danger) { '#C42B1C' } else { $T.Acc }) }
+    [Windows.Controls.DockPanel]::SetDock($gl, 'Left'); [void]$dp.Children.Add($gl)
     if ($it.k) { $kb = New-Object Windows.Controls.Border; $kb.CornerRadius = 4; $kb.BorderThickness = 1; $kb.BorderBrush = Br $T.Line; $kb.Padding = '5,0'; $kb.VerticalAlignment = 'Center'
       $kt = New-Object Windows.Controls.TextBlock; $kt.Text = $it.k; $kt.FontSize = 11; $kt.Foreground = Br $T.Sub; $kb.Child = $kt; [Windows.Controls.DockPanel]::SetDock($kb, 'Right'); [void]$dp.Children.Add($kb) }
     $tsp = New-Object Windows.Controls.StackPanel; $tsp.Margin = '8,0,6,0'; $tsp.VerticalAlignment = 'Center'
@@ -1152,7 +1237,7 @@ function Fill-Presets {
   $script:presetNames = @($builtin.Keys) + @($u.Keys)
   foreach ($n in $script:presetNames) {
     $p = if ($builtin.Contains($n)) { $builtin[$n] } else { $u[$n] }
-    $g = if ($presetGlyph[$n]) { $presetGlyph[$n] } elseif ($p.icone) { [char][int]$p.icone } else { [char]0xE734 }
+    $g = if ($presetGlyph[$n]) { [string]$presetGlyph[$n] } else { Get-PresetIcon $p }
     $clk = { param($x) $i = $script:presetCards.IndexOf($x); Select-Preset $i; Apply-Preset $i }
     if ($builtin.Contains($n)) {
       $cd = New-Tile $g $n (Get-PresetSummary $p) $clk
@@ -1164,7 +1249,7 @@ function Fill-Presets {
         $cd.Tag.Rest = '#00000000'; $cd.Tag.RestBorder = $T.Line; $cd.Background = Br '#00000000'; $cd.BorderBrush = Br $T.Line
     $cd.Tag.Text.Margin = '0,0,14,0'
     # Ícone clicável troca o ícone; "…" no canto aparece só ao passar o mouse (não ocupa espaço)
-    $gl = $cd.Tag.Glyph; $gl.Cursor = 'Hand'; $gl.ToolTip = 'Trocar ícone'; $gl.Tag = $n
+    $gl = $cd.Tag.GlyphEl; $gl.Background = Br '#00000000'; $gl.Cursor = 'Hand'; $gl.ToolTip = 'Trocar ícone'; $gl.Tag = $n
     $gl.Add_MouseLeftButtonUp({ param($x, $e) $e.Handled = $true; Open-Save $x.Tag $true })
     $inner = $cd.Child; $cd.Child = $null; $gr = New-Object Windows.Controls.Grid; [void]$gr.Children.Add($inner)
     $dots = New-Object Windows.Controls.Border; $dots.Width = 22; $dots.Height = 22; $dots.CornerRadius = 4; $dots.Background = Br '#00000000'
@@ -1271,7 +1356,6 @@ function Update-Ui {
   $ramL.Text = "$([int]$sl.Value) GB"
   $net = [bool]$sNet.IsChecked
   foreach ($a in $catalog) {
-    if (-not $net) { $appSw[$a.n].IsChecked = $false }
     $pinCb[$a.n].IsEnabled = [bool]$appSw[$a.n].IsChecked
   }
   foreach ($k in @($pcSw.Keys)) { $pcPin[$k].IsEnabled = [bool]$pcSw[$k].IsChecked }
@@ -1284,8 +1368,9 @@ function Update-Ui {
   foreach ($a in $script:pcApps) { if ($pcSw[$a.n].IsChecked) { $nOn++; if ($a.id) { $needWg = $true; $secs += 60 } elseif ($a.arquivo) { $secs += 60 } else { $secs += 5 } } }
   if ($needWg) { $secs += 60 }
   $tm = $(if ($secs -lt 90) { "$secs s" } else { "$([math]::Round($secs / 60)) min" })
-  $listHdr.Text = $(if ($nOn) { "$nOn para o Sandbox · preparo ~$tm" } else { 'Nenhum app ligado' })
-  if ($script:netShown -ne $net) { Set-Shown $appPanel $net (-not $script:ready); Set-Shown $appNote (-not $net) (-not $script:ready); $script:netShown = $net }
+  $nDl = @($catalog | Where-Object { $appSw[$_.n].IsChecked }).Count + @($script:pcApps | Where-Object { (Test-Extra $_) -and $pcSw[$_.n].IsChecked }).Count
+  $listHdr.Text = $(if (-not $sNet.IsChecked) { $(if ($nDl) { "$nDl escolhidos · sem internet, não serão instalados" } else { 'Nenhum app ligado' }) } elseif ($nOn) { "$nOn para o Sandbox · preparo ~$tm" } else { 'Nenhum app ligado' })
+  if ($script:netShown -ne $net) { Set-Shown $appNote (-not $net) (-not $script:ready); if ($script:ready) { Anim $appPanel $OP $(if ($net) { 1 } else { 0.5 }) 200 } else { $appPanel.Opacity = $(if ($net) { 1 } else { 0.5 }) }; $script:netShown = $net }
   $sh = [bool]$sShare.IsChecked
   if ($script:shareShown -ne $sh) { Set-Shown $shareSub $sh (-not $script:ready); $script:shareShown = $sh }
   $buscaSeg.Root.IsEnabled = [bool]($appSw['Firefox'].IsChecked -or $appSw['Chrome'].IsChecked)
@@ -1333,8 +1418,11 @@ function Close-Save { Close-Dlg; $saveErr.Visibility = 'Collapsed' }
 # Open-Save $null = salvar a escolha atual; Open-Save "nome" = editar nome e ícone dessa predefinição
 function Open-Save($edit, $iconFocus = $false) {
   $script:editName = $edit; $saveErr.Visibility = 'Collapsed'
-  if ($edit) { $p = (Get-UserPresets)[$edit]; $tbName.Text = $edit; Set-SaveGlyph $(if ($p.icone) { [int]$p.icone } else { 0xE734 }) }
-  else { $tbName.Text = ''; Set-SaveGlyph 0xE734 }
+  $tbEmo.Text = ''; if (-not $script:emoBuilt) { $script:emoBuilt = $true; $emoHold.Content = New-IcoGrid $emoList $true }
+  if ($edit) { $p = (Get-UserPresets)[$edit]; $tbName.Text = $edit; $g = Get-PresetIcon $p }
+  else { $tbName.Text = ''; $g = [string][char]0xE734 }
+  Set-SaveGlyph $g; $script:icoTabI = $(if (Test-Glyph $g) { 0 } else { 1 }); Show-IcoTab $script:icoTabI
+  $w.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Loaded, [Action]{ Select-Seg $icoTabs $script:icoTabI $false }) | Out-Null
   $ttl = $(if (-not $edit) { 'Salvar predefinição' } elseif ($iconFocus) { 'Trocar ícone' } else { 'Renomear predefinição' })
   Show-Dlg $ttl $editContent $(if ($edit) { 'Aplicar' } else { 'Salvar' }) { & $doSave }
   if (-not $iconFocus) { $w.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Input, [Action]{ $tbName.Focus() | Out-Null; $tbName.SelectAll() }) | Out-Null }
@@ -1347,9 +1435,9 @@ $doSave = {
   if ($script:editName) {
     if ($n -ne $script:editName -and $u.Contains($n)) { $saveErr.Text = 'Já existe uma predefinição com esse nome.'; $saveErr.Visibility = 'Visible'; return }
     $old = $script:editName; $nu = [ordered]@{}
-    foreach ($k in $u.Keys) { if ($k -eq $old) { $v = $u[$k]; $v | Add-Member -NotePropertyName icone -NotePropertyValue ([int]$script:saveGlyph) -Force; $nu[$n] = $v } else { $nu[$k] = $u[$k] } }
+    foreach ($k in $u.Keys) { if ($k -eq $old) { $v = $u[$k]; if (Test-Glyph $script:saveGlyph) { $v | Add-Member -NotePropertyName icone -NotePropertyValue ([int][char]$script:saveGlyph) -Force; $v | Add-Member -NotePropertyName emoji -NotePropertyValue $null -Force } else { $v | Add-Member -NotePropertyName emoji -NotePropertyValue $script:saveGlyph -Force }; $nu[$n] = $v } else { $nu[$k] = $u[$k] } }
     $u = $nu; $msg = $(if ($n -ne $old) { "Renomeada para `"$n`"" } else { 'Ícone trocado' })
-  } else { $st = Get-State; $st.icone = [int]$script:saveGlyph; $u[$n] = $st; $msg = "Predefinição `"$n`" salva" }
+  } else { $st = Get-State; if (Test-Glyph $script:saveGlyph) { $st.icone = [int][char]$script:saveGlyph } else { $st.emoji = $script:saveGlyph }; $u[$n] = $st; $msg = "Predefinição `"$n`" salva" }
   $u | ConvertTo-Json -Depth 5 | Set-Content $presetsF -Encoding utf8
   Fill-Presets; $w.UpdateLayout()
   $i = [array]::IndexOf($script:presetNames, $n); Select-Preset $i; Set-PresetLabel $i
@@ -1425,7 +1513,7 @@ function Resize-Win($wd, $ht) {
   $script:rszT.Add_Tick({ $script:rszT.Stop(); for ($k = 0; $k -lt 4; $k++) { $w.BeginAnimation($winProps[$k], $null); $w.SetValue($winProps[$k], [double]$script:rszTo[$k]) } }); $script:rszT.Start()
 }
 function Enter-Mini($name, $glyph, [bool]$prepare) {
-  $c.MiniName.Text = $name; $c.MiniIco.Text = $glyph; $script:miniPrepare = $prepare
+  $c.MiniName.Text = $name; Set-IconText $c.MiniIco ([string]$glyph); $script:miniPrepare = $prepare
   $c.MiniFill.Width = 0; $c.MiniTrack.Visibility = $(if ($prepare) { 'Visible' } else { 'Collapsed' })
   $c.MiniStep.Text = $(if ($prepare) { 'Iniciando o Sandbox...' } else { '' }); $c.MiniStep.Visibility = $(if ($prepare) { 'Visible' } else { 'Collapsed' })
   Set-MiniState 'Iniciando...' '#9D5D00'
@@ -1503,13 +1591,15 @@ function Build-Wsb($s, [bool]$prepare, $run, $stDir) {
   elseif ($s.wall -eq 2 -and $s.wallFile -and (Test-Path $s.wallFile)) { Copy-Item $s.wallFile "$run\wallpaper.jpg"; $wantWall = $true }
   $pcSel = @($script:pcApps | Where-Object { @($s.appsPc) -contains $_.n })
   $pcOpts = @(); $k = 0
+  # Sem internet: nada é baixado (apps da lista e os só do winget ficam de fora; os do PC usam a pasta)
+  if (-not $s.net) { $pcSel = @($pcSel | Where-Object { -not (Test-Extra $_) }) }
   foreach ($a in $pcSel) {
-    $k++; $o = @{ n = $a.n; id = $a.id }
+    $k++; $o = @{ n = $a.n; id = $(if ($s.net) { $a.id }) }
     if ($a.pasta -and (Test-Path $a.pasta)) { $o.pasta = "C:\PcApps\$k"; $o.exe = $a.exe; $maps += "<MappedFolder><HostFolder>$([Security.SecurityElement]::Escape($a.pasta))</HostFolder><SandboxFolder>C:\PcApps\$k</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>" }
     elseif ($a.arquivo -and (Test-Path $a.arquivo)) { $o.arquivo = "C:\PcApps\$k\$(Split-Path $a.arquivo -Leaf)"; $maps += "<MappedFolder><HostFolder>$([Security.SecurityElement]::Escape((Split-Path $a.arquivo)))</HostFolder><SandboxFolder>C:\PcApps\$k</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>" }
     $pcOpts += $o
   }
-  $opts = @{ wallpaper = $wantWall; icones = $s.icones; busca = $s.busca; apps = @($s.apps); fixar = @($s.fixar); share = $s.share; appsPc = $pcOpts
+  $opts = @{ wallpaper = $wantWall; icones = $s.icones; busca = $s.busca; apps = @(if ($s.net) { $s.apps }); fixar = @($s.fixar); share = $s.share; appsPc = $pcOpts
              semEdge = $s.semEdge; barraLimpa = $s.barraLimpa; semDicas = $s.semDicas; semDefender = $s.semDefender }
   $opts | ConvertTo-Json -Depth 4 | Set-Content "$run\opcoes.json" -Encoding utf8
   $maps += "<MappedFolder><HostFolder>$([Security.SecurityElement]::Escape($run))</HostFolder><SandboxFolder>C:\Config</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>"
@@ -1615,33 +1705,62 @@ $w.Add_Loaded({
   $timer.Start()
 })
 
-# Explicação do medidor: cada opção, como está agora e o que ela abre entre o Sandbox e o seu PC
+# Explicação do medidor: para cada opção, como está, o risco que ela traz, para que serve e um botão para trocar ali mesmo
 function Show-IsoInfo {
-  $sh = [bool]$sShare.IsChecked
+  $sh = [bool]$sShare.IsChecked; $ro = [bool]$sRO.IsChecked
   $f = @(
-    @{ on = [bool]$sNet.IsChecked; w = 3; t = 'Internet'; y = 'Ligada: o que rodar lá dentro pode acessar a internet e a sua rede local (outros PCs, roteador, impressora).'; n = 'Desligada: nada lá dentro acessa a rede.' }
-    @{ on = $sh; w = $(if ($sRO.IsChecked) { 1 } else { 3 }); t = 'Pasta compartilhada'; y = $(if ($sRO.IsChecked) { 'Só leitura: o Sandbox lê os arquivos da pasta, mas não altera nada.' } else { 'Gravável: um programa lá dentro pode apagar ou alterar os arquivos dessa pasta no seu PC.' }); n = 'Desligada: o Sandbox não vê nenhum arquivo do seu PC.' }
-    @{ on = [bool]$sClip.IsChecked; w = 1; t = 'Copiar e colar com o PC'; y = 'Ligado: texto e arquivos passam entre os dois pela área de transferência.'; n = 'Desligado: nada passa pela área de transferência.' }
-    @{ on = [bool]$sGpu.IsChecked; w = 1; t = 'Placa de vídeo'; y = 'Ligada: usa o driver real da placa, uma porta a mais entre o Sandbox e o PC.'; n = 'Desligada: vídeo feito pelo processador, mais isolado.' }
-    @{ on = [bool]$sDef.IsChecked; w = 1; t = 'Desligar o Defender'; y = 'Ligado: arquivos suspeitos não são barrados lá dentro.'; n = 'Desligado: o Defender continua protegendo lá dentro.' }
+    @{ sw = $sNet; on = [bool]$sNet.IsChecked; w = 3; t = 'Internet'
+       r = 'Um programa malicioso lá dentro pode baixar mais coisas, enviar o que você digitar lá e tentar atacar outros aparelhos da sua rede (outros PCs, roteador, impressora).'
+       u = 'Navegar, baixar arquivos e instalar os apps da lista (sem ela, nenhum app é baixado).' }
+    @{ sw = $sShare; on = $sh; w = $(if ($ro) { 1 } else { 3 }); t = $(if ($sh -and $ro) { 'Pasta compartilhada (só leitura)' } else { 'Pasta compartilhada' })
+       r = $(if ($ro) { 'Lá dentro dá para ler (e, com internet, enviar) os arquivos dessa pasta, mas não alterar nem apagar.' } else { 'Um programa lá dentro pode apagar, alterar ou sequestrar (criptografar) os arquivos dessa pasta no seu PC.' })
+       u = 'Levar arquivos para testar lá dentro e trazer resultados de volta.' }
+    @{ sw = $sClip; on = [bool]$sClip.IsChecked; w = 1; t = 'Copiar e colar com o PC'
+       r = 'O que você copiar no PC (senhas, textos) pode ser lido lá dentro, e o que vier de lá pode ser colado no seu PC.'
+       u = 'Colar links e textos sem precisar digitar.' }
+    @{ sw = $sGpu; on = [bool]$sGpu.IsChecked; w = 1; t = 'Placa de vídeo'
+       r = 'O Sandbox conversa direto com o driver da placa; uma falha nele é um caminho raro, mas possível, para escapar.'
+       u = 'Vídeos, sites pesados e jogos mais fluidos.' }
+    @{ sw = $sDef; on = [bool]$sDef.IsChecked; w = 1; t = 'Desligar o Defender'
+       r = 'Arquivos maliciosos rodam lá dentro sem nenhum aviso.'
+       u = 'Instalação mais rápida e testar arquivos que o Defender bloquearia.' }
   )
   $sp = New-Object Windows.Controls.StackPanel
-  $intro = New-Object Windows.Controls.TextBlock; $intro.TextWrapping = 'Wrap'; $intro.Style = $subStyle; $intro.Margin = '0,0,0,10'
-  $intro.Text = 'O Sandbox é um Windows separado e tudo some ao fechar. Estas opções abrem passagens entre ele e o seu PC:'
+  $intro = New-Object Windows.Controls.TextBlock; $intro.TextWrapping = 'Wrap'; $intro.Style = $subStyle; $intro.Margin = '0,0,0,12'
+  $intro.Text = 'O Sandbox é um Windows separado: tudo some ao fechar. Cada opção abaixo abre uma passagem entre ele e o seu PC. Ligue só o que for usar.'
   [void]$sp.Children.Add($intro)
   foreach ($x in $f) {
-    $risk = $x.on
-    $col = $(if (-not $risk) { '#0F7B0F' } elseif ($x.w -ge 3) { '#C42B1C' } else { '#9D5D00' })
+    $col = $(if (-not $x.on) { '#0F7B0F' } elseif ($x.w -ge 3) { '#C42B1C' } else { '#9D5D00' })
     if ($dark) { $col = @{ '#0F7B0F' = '#6CCB5F'; '#9D5D00' = '#FCE100'; '#C42B1C' = '#FF99A4' }[$col] }
-    $row = New-Object Windows.Controls.DockPanel; $row.Margin = '0,0,0,10'
-    $ic = New-Object Windows.Controls.TextBlock; $ic.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $ic.FontSize = 15; $ic.Width = 26; $ic.VerticalAlignment = 'Top'; $ic.Margin = '0,1,0,0'
-    $ic.Text = $(if ($risk) { [char]0xE7BA } else { [char]0xE73E }); $ic.Foreground = Br $col; [Windows.Controls.DockPanel]::SetDock($ic, 'Left'); [void]$row.Children.Add($ic)
-    $tx = New-Object Windows.Controls.StackPanel
-    $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = $x.t; $t1.FontSize = 13; $t1.FontWeight = 'SemiBold'; [void]$tx.Children.Add($t1)
-    $t2 = New-Object Windows.Controls.TextBlock; $t2.Style = $subStyle; $t2.TextWrapping = 'Wrap'; $t2.Text = $(if ($risk) { $x.y } else { $x.n }); [void]$tx.Children.Add($t2)
-    [void]$row.Children.Add($tx); [void]$sp.Children.Add($row)
+    $cc = Col $col
+    $card = New-Object Windows.Controls.Border; $card.CornerRadius = 8; $card.Padding = '12,10'; $card.Margin = '0,0,0,8'; $card.BorderThickness = 1
+    $card.BorderBrush = New-Object Windows.Media.SolidColorBrush ([Windows.Media.Color]::FromArgb(0x55, $cc.R, $cc.G, $cc.B)); $card.Background = New-Object Windows.Media.SolidColorBrush ([Windows.Media.Color]::FromArgb(0x14, $cc.R, $cc.G, $cc.B))
+    $in = New-Object Windows.Controls.StackPanel
+    $hd = New-Object Windows.Controls.DockPanel
+    $bt = New-Object Windows.Controls.Button; $bt.Content = $(if ($x.on) { 'Desligar' } else { 'Ligar' }); $bt.Padding = '12,3'; $bt.VerticalAlignment = 'Center'; $bt.Tag = $x.sw
+    $bt.Add_Click({ param($b) $b.Tag.IsChecked = -not $b.Tag.IsChecked; if ($b.Tag -eq $sShare -and $b.Tag.IsChecked) { } ; Update-Ui; Show-IsoInfo })
+    [Windows.Controls.DockPanel]::SetDock($bt, 'Right'); [void]$hd.Children.Add($bt)
+    $ic = New-Object Windows.Controls.TextBlock; $ic.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $ic.FontSize = 15; $ic.Width = 24; $ic.VerticalAlignment = 'Center'
+    $ic.Text = $(if ($x.on) { [char]0xE7BA } else { [char]0xE73E }); $ic.Foreground = Br $col; [Windows.Controls.DockPanel]::SetDock($ic, 'Left'); [void]$hd.Children.Add($ic)
+    $tsp = New-Object Windows.Controls.StackPanel; $tsp.VerticalAlignment = 'Center'
+    $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = $x.t; $t1.FontSize = 13; $t1.FontWeight = 'SemiBold'; [void]$tsp.Children.Add($t1)
+    $st = New-Object Windows.Controls.TextBlock; $st.FontSize = 11; $st.Foreground = Br $col
+    $st.Text = $(if (-not $x.on) { 'Desligada: não abre passagem' } elseif ($x.w -ge 3) { 'Ligada: diminui muito o isolamento' } else { 'Ligada: diminui um pouco o isolamento' }); [void]$tsp.Children.Add($st)
+    [void]$hd.Children.Add($tsp); [void]$in.Children.Add($hd)
+    foreach ($pair in @(@('Risco', $x.r), @('Para que serve', $x.u))) {
+      $tl = New-Object Windows.Controls.TextBlock; $tl.TextWrapping = 'Wrap'; $tl.FontSize = 12; $tl.Margin = '24,6,0,0'
+      $r1 = New-Object Windows.Documents.Run ((Tr $pair[0]) + ': '); $r1.FontWeight = 'SemiBold'; [void]$tl.Inlines.Add($r1)
+      $r2 = New-Object Windows.Documents.Run (Tr $pair[1]); $r2.Foreground = Br $T.Sub; [void]$tl.Inlines.Add($r2)
+      [void]$in.Children.Add($tl)
+    }
+    $card.Child = $in; [void]$sp.Children.Add($card)
   }
-  Show-Dlg $shTxt.Text $sp 'Entendi' { Close-Dlg } $false $true
+  $leg = New-Object Windows.Controls.TextBlock; $leg.Style = $subStyle; $leg.FontSize = 11; $leg.TextWrapping = 'Wrap'; $leg.Margin = '0,4,0,0'
+  $leg.Text = 'Verde: fechada. Amarelo: abre pouco. Vermelho: abre muito. O medidor soma tudo isso.'
+  [void]$sp.Children.Add($leg)
+  $sv = New-Object Windows.Controls.ScrollViewer; $sv.MaxHeight = [math]::Max(300, $w.ActualHeight - 230); $sv.VerticalScrollBarVisibility = 'Auto'; $sv.Content = $sp
+  if ($script:dlgOpen) { $c.DlgTitle.Text = $shTxt.Text; $c.DlgContent.Content = $sv; if ($script:trOn) { Tr-Now } }
+  else { Show-Dlg $shTxt.Text $sv 'Entendi' { Close-Dlg } $false $true }
 }
 
 # Menu de idiomas e tradução contínua (textos criados depois, como avisos e menus, também passam)
@@ -1649,12 +1768,19 @@ function Show-LangMenu {
   $act = { param($v) Set-Lang $v }
   $k0 = [Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName; if (-not $langs.Contains($k0)) { $k0 = 'en' }
   $items = @(@{ g = [char]0xE770; t = 'Sistema'; d = $langs[$k0]; v = 'sistema'; a = $act; k = $(if ($script:lang -eq 'sistema') { [string][char]0x2713 }) })
-  foreach ($k in $langs.Keys) { $items += @{ g = [char]0xE774; t = $langs[$k]; d = $k.ToUpper(); v = $k; a = $act; k = $(if ($script:lang -eq $k) { [string][char]0x2713 }) } }
+  $flag = @{ pt = 'br'; en = 'us'; es = 'es'; fr = 'fr'; de = 'de'; it = 'it' }
+  $country = @{ pt = 'Brasil'; en = 'Estados Unidos'; es = 'Espanha'; fr = 'França'; de = 'Alemanha'; it = 'Itália' }
+  foreach ($k in $langs.Keys) {
+    $fi = New-WebIcon "flag-$($flag[$k])" $null $null "https://flagcdn.com/w40/$($flag[$k]).png"; $fi.Width = 22; $fi.Height = 16; $fi.Children[1].Width = 22; $fi.Children[1].Height = 16; $fi.Children[1].Stretch = 'Uniform'
+    $items += @{ img = $fi; t = $langs[$k]; d = $country[$k]; v = $k; a = $act; k = $(if ($script:lang -eq $k) { [string][char]0x2713 }) }
+  }
   Show-Sheet 'Idioma' $items
 }
+function Update-LangBtn { $fc = $script:langFlagCode[(Get-LangCode)]; $fi = New-WebIcon "flag-$fc" $null $null "https://flagcdn.com/w40/$fc.png"; $fi.Width = 20; $fi.Height = 14; $fi.Children[1].Width = 20; $fi.Children[1].Height = 14; $fi.Children[1].Stretch = 'Uniform'; $blIco.Content = $fi }
+Update-LangBtn
 function Set-Lang($code) {
   $script:lang = $code; try { [IO.File]::WriteAllText($langF, $code) } catch {}
-  Load-Lang; $blTxt.Text = (Get-LangCode).ToUpper(); $script:trOn = $true; Tr-Now; $script:trOn = [bool]$script:tr.Count
+  Load-Lang; $blTxt.Text = (Get-LangCode).ToUpper(); Update-LangBtn; $script:trOn = $true; Tr-Now; $script:trOn = [bool]$script:tr.Count
 }
 foreach ($fn in 'Show-Sheet', 'Show-Dlg', 'Show-Toast', 'Fill-Presets', 'Render-PcApps', 'Update-Ui', 'Set-GoState', 'Set-MiniState', 'Enter-Mini') {
   Set-Variable "trOrig_$($fn.Replace('-', ''))" (Get-Item "function:$fn").ScriptBlock -Scope Script
