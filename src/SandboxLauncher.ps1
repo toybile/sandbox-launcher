@@ -404,9 +404,43 @@ $sub = New-Object Windows.Controls.TextBlock; $sub.Style = $subStyle; $sub.Text 
 # Predefinição
 $sP = Add-Section 'Predefinição'
 $sP.Card.Padding = '14,12'
-# Cartões: ícone, nome e resumo; o último salva a escolha atual
-$presetWrap = New-Object Windows.Controls.WrapPanel; $presetWrap.Margin = '0,0,-6,0'
-[void]$sP.Rows.Children.Add($presetWrap)
+# Duas linhas fixas: as prontas em blocos (ícone, nome e resumo) e as suas em etiquetas com contorno, que rolam para o lado
+$rowBuilt = New-Object Windows.Controls.Primitives.UniformGrid; $rowBuilt.Rows = 1
+[void]$sP.Rows.Children.Add($rowBuilt)
+$rowUser = New-Object Windows.Controls.DockPanel; $rowUser.Margin = '0,10,0,0'
+$ruLbl = New-Object Windows.Controls.TextBlock; $ruLbl.Text = 'Suas'; $ruLbl.Style = $subStyle; $ruLbl.VerticalAlignment = 'Center'; $ruLbl.Margin = '2,0,10,0'
+[Windows.Controls.DockPanel]::SetDock($ruLbl, 'Left'); [void]$rowUser.Children.Add($ruLbl)
+$ruAdd = New-Object Windows.Controls.ContentControl; [Windows.Controls.DockPanel]::SetDock($ruAdd, 'Left'); [void]$rowUser.Children.Add($ruAdd)
+$ruSv = New-Object Windows.Controls.ScrollViewer; $ruSv.HorizontalScrollBarVisibility = 'Hidden'; $ruSv.VerticalScrollBarVisibility = 'Disabled'; $ruSv.Focusable = $false
+$ruSv.Add_PreviewMouseWheel({ param($s, $e) if ($s.ScrollableWidth -gt 0) { $s.ScrollToHorizontalOffset($s.HorizontalOffset - $e.Delta / 2); $e.Handled = $true } })
+$userStrip = New-Object Windows.Controls.StackPanel; $userStrip.Orientation = 'Horizontal'; $ruSv.Content = $userStrip
+# Borda esmaecida do lado que ainda tem mais para rolar
+function Update-Fade { $s = $ruSv
+  if ($s.ScrollableWidth -le 0) { $s.OpacityMask = $null; return }
+  $g = New-Object Windows.Media.LinearGradientBrush; $g.StartPoint = '0,0'; $g.EndPoint = '1,0'
+  $l = $(if ($s.HorizontalOffset -gt 1) { 0.1 } else { 0 }); $r = $(if ($s.HorizontalOffset -lt $s.ScrollableWidth - 1) { 0.86 } else { 1 })
+  foreach ($st in @(@(0, [int]($l -eq 0)), @($l, 1), @($r, 1), @(1, [int]($r -eq 1)))) { [void]$g.GradientStops.Add((New-Object Windows.Media.GradientStop ([Windows.Media.Color]::FromArgb([byte](255 * $st[1]), 0, 0, 0)), $st[0])) }
+  $s.OpacityMask = $g
+}
+$ruSv.Add_ScrollChanged({ Update-Fade })
+[void]$rowUser.Children.Add($ruSv)
+[void]$sP.Rows.Children.Add($rowUser)
+function New-Tile($glyph, $title, $desc, [scriptblock]$click) {
+  $bd = New-Object Windows.Controls.Border; $bd.Margin = '0,0,6,0'; $bd.CornerRadius = 8; $bd.BorderThickness = 1
+  $bd.BorderBrush = Br '#00000000'; $bd.Background = Br $T.Seg; $bd.Padding = '12,9'; $bd.Cursor = 'Hand'
+  $dp = New-Object Windows.Controls.DockPanel
+  $gi = New-Object Windows.Controls.TextBlock; $gi.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $gi.FontSize = 18; $gi.Text = $glyph; $gi.Foreground = Br $T.Acc; $gi.VerticalAlignment = 'Center'
+  [Windows.Controls.DockPanel]::SetDock($gi, 'Left'); [void]$dp.Children.Add($gi)
+  $sp = New-Object Windows.Controls.StackPanel; $sp.Margin = '10,0,0,0'; $sp.VerticalAlignment = 'Center'
+  $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = $title; $t1.FontSize = 13; $t1.FontWeight = 'SemiBold'; $t1.TextTrimming = 'CharacterEllipsis'
+  $t2 = New-Object Windows.Controls.TextBlock; $t2.Text = $desc; $t2.FontSize = 11; $t2.Foreground = Br $T.Sub; $t2.TextTrimming = 'CharacterEllipsis'
+  [void]$sp.Children.Add($t1); [void]$sp.Children.Add($t2); [void]$dp.Children.Add($sp); $bd.Child = $dp
+  $bd.Tag = @{ Sel = $false; Click = $click; Glyph = $gi; Panel = $sp; Text = $t1; Rest = $T.Seg; RestBorder = '#00000000' }
+  $bd.Add_MouseEnter({ param($x) if (-not $x.Tag.Sel) { CAnim $x.Background $T.Hover 160 } })
+  $bd.Add_MouseLeave({ param($x) if (-not $x.Tag.Sel) { CAnim $x.Background $x.Tag.Rest 260 } })
+  $bd.Add_MouseLeftButtonUp({ param($x) & $x.Tag.Click $x })
+  $bd
+}
 $script:presetCards = New-Object Collections.ArrayList; $script:presetSel = -1
 $accC = Col $T.Acc; $accTint = [Windows.Media.Color]::FromArgb(0x26, $accC.R, $accC.G, $accC.B)
 function New-Card($glyph, $title, $desc, [scriptblock]$click) {
@@ -416,9 +450,9 @@ function New-Card($glyph, $title, $desc, [scriptblock]$click) {
   $gi = New-Object Windows.Controls.TextBlock; $gi.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $gi.FontSize = 14; $gi.Text = $glyph; $gi.Foreground = Br $T.Acc; $gi.VerticalAlignment = 'Center'
   $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = $title; $t1.FontSize = 13; $t1.Margin = '8,0,0,0'; $t1.VerticalAlignment = 'Center'; $t1.MaxWidth = 160; $t1.TextTrimming = 'CharacterEllipsis'
   [void]$sp.Children.Add($gi); [void]$sp.Children.Add($t1); $bd.Child = $sp
-  $bd.Tag = @{ Sel = $false; Click = $click; Glyph = $gi; Panel = $sp; Text = $t1 }
+  $bd.Tag = @{ Sel = $false; Click = $click; Glyph = $gi; Panel = $sp; Text = $t1; Rest = $T.Seg; RestBorder = '#00000000' }
   $bd.Add_MouseEnter({ param($x) if (-not $x.Tag.Sel) { CAnim $x.Background $T.Hover 160 } })
-  $bd.Add_MouseLeave({ param($x) if (-not $x.Tag.Sel) { CAnim $x.Background $T.Seg 260 } })
+  $bd.Add_MouseLeave({ param($x) if (-not $x.Tag.Sel) { CAnim $x.Background $x.Tag.Rest 260 } })
   $bd.Add_MouseLeftButtonUp({ param($x) & $x.Tag.Click $x })
   $bd
 }
@@ -431,7 +465,8 @@ function Select-Preset([int]$i) {
   for ($k = 0; $k -lt $script:presetCards.Count; $k++) {
     $cd = $script:presetCards[$k]; $on = ($k -eq $i); $cd.Tag.Sel = $on
     # Selecionada preenchida com o destaque; as outras só com fundo suave, sem borda
-    CAnim $cd.Background $(if ($on) { $T.Acc } else { $T.Seg }) 220
+    CAnim $cd.Background $(if ($on) { $T.Acc } else { $cd.Tag.Rest }) 220
+    CAnim $cd.BorderBrush $(if ($on) { $T.Acc } else { $cd.Tag.RestBorder }) 220
     $fg = $(if ($on) { $T.AccFg } else { $T.Fg })
     $cd.Tag.Text.Foreground = Br $fg; $cd.Tag.Glyph.Foreground = Br $(if ($on) { $T.AccFg } else { $T.Acc })
     foreach ($ch in $cd.Tag.Panel.Children) { if ($ch -ne $cd.Tag.Text -and $ch -ne $cd.Tag.Glyph) { $ch.Foreground = Br $(if ($on) { $T.AccFg } else { $T.Sub }) } }
@@ -880,19 +915,23 @@ function Get-UserPresets { $j = Read-Json $presetsF; $h = [ordered]@{}; if ($j) 
 $script:presetNames = @()
 $presetGlyph = @{ 'Completo' = [char]0xE7F4; 'Navegar' = [char]0xE774; 'Isolado' = [char]0xE72E }
 function Fill-Presets {
-  $presetWrap.Children.Clear(); $script:presetCards.Clear(); $script:presetSel = -1
+  $rowBuilt.Children.Clear(); $userStrip.Children.Clear(); $script:presetCards.Clear(); $script:presetSel = -1
   $u = Get-UserPresets
   $script:presetNames = @($builtin.Keys) + @($u.Keys)
   foreach ($n in $script:presetNames) {
     $p = if ($builtin.Contains($n)) { $builtin[$n] } else { $u[$n] }
-    if ($n -eq @($u.Keys)[0]) {
-      # Divisor entre as prontas e as suas
-      $dv = New-Object Windows.Controls.Border; $dv.Width = 1; $dv.Height = 22; $dv.Background = Br $T.Line; $dv.Margin = '4,0,10,6'; $dv.VerticalAlignment = 'Center'
-      [void]$presetWrap.Children.Add($dv)
-    }
     $g = if ($presetGlyph[$n]) { $presetGlyph[$n] } elseif ($p.icone) { [char][int]$p.icone } else { [char]0xE734 }
-    $cd = New-Card $g $n (Get-PresetSummary $p) { param($x) $i = $script:presetCards.IndexOf($x); Select-Preset $i; Apply-Preset $i }
-    if (-not $builtin.Contains($n)) {
+    $clk = { param($x) $i = $script:presetCards.IndexOf($x); Select-Preset $i; Apply-Preset $i }
+    if ($builtin.Contains($n)) {
+      $cd = New-Tile $g $n (Get-PresetSummary $p) $clk
+      if ($n -eq @($builtin.Keys)[-1]) { $cd.Margin = '0' }
+      [void]$script:presetCards.Add($cd); [void]$rowBuilt.Children.Add($cd); continue
+    }
+    # Suas: etiqueta com contorno e sem fundo
+    $cd = New-Card $g $n (Get-PresetSummary $p) $clk
+    $cd.CornerRadius = 15; $cd.Padding = '10,5,12,5'; $cd.Margin = '0,0,6,0'
+    $cd.Tag.Rest = '#00000000'; $cd.Tag.RestBorder = $T.Line; $cd.Background = Br '#00000000'; $cd.BorderBrush = Br $T.Line
+    if ($true) {
       # Suas predefinições: clicar no ícone troca o ícone; "…" e o botão direito abrem o menu
       $gl = $cd.Tag.Glyph; $gl.Cursor = 'Hand'; $gl.ToolTip = 'Trocar ícone'; $gl.Tag = $n
       $gl.Add_MouseLeftButtonUp({ param($x, $e) $e.Handled = $true; Open-Save $x.Tag $true })
@@ -903,16 +942,21 @@ function Fill-Presets {
       $cd.Add_MouseRightButtonUp({ param($x, $e) $e.Handled = $true; Show-PresetMenu $x $x.Tag.Name })
       $cd.Tag.Name = $n
     }
-    [void]$script:presetCards.Add($cd); [void]$presetWrap.Children.Add($cd)
+    [void]$script:presetCards.Add($cd); [void]$userStrip.Children.Add($cd)
   }
-  # Salvar: só um "+" redondo
-  $sc = New-Object Windows.Controls.Border; $sc.Width = 30; $sc.Height = 30; $sc.CornerRadius = 15; $sc.Margin = '2,0,0,6'; $sc.Cursor = 'Hand'
+  if (-not $u.Count) {
+    $hint = New-Object Windows.Controls.TextBlock; $hint.Text = 'Ajuste as opções e salve com o + para criar a sua.'; $hint.Style = $subStyle; $hint.VerticalAlignment = 'Center'
+    [void]$userStrip.Children.Add($hint)
+  }
+  # Salvar: "+" redondo no começo da linha das suas
+  $sc = New-Object Windows.Controls.Border; $sc.Width = 30; $sc.Height = 30; $sc.CornerRadius = 15; $sc.Margin = '0,0,8,0'; $sc.Cursor = 'Hand'
   $sc.Background = Br '#00000000'; $sc.BorderThickness = 1; $sc.BorderBrush = Br $T.Line; $sc.ToolTip = 'Salvar a escolha atual como predefinição'; $sc.VerticalAlignment = 'Center'
   $pl = New-Object Windows.Controls.TextBlock; $pl.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $pl.Text = [char]0xE710; $pl.FontSize = 12; $pl.Foreground = Br $T.Acc; $pl.HorizontalAlignment = 'Center'; $pl.VerticalAlignment = 'Center'; $sc.Child = $pl
   $sc.Tag = @{ Sel = $true }
   $sc.Add_MouseEnter({ param($x) CAnim $x.Background $T.Hover 160 }); $sc.Add_MouseLeave({ param($x) CAnim $x.Background '#00000000' 260 })
   $sc.Add_MouseLeftButtonUp({ Open-Save $null })
-  $script:saveCard = $sc; [void]$presetWrap.Children.Add($sc)
+  $script:saveCard = $sc; $ruAdd.Content = $sc
+  $w.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Loaded, [Action]{ Update-Fade }) | Out-Null
 }
 function Set-PresetLabel([int]$i) {
   $script:presetIdx = $i
@@ -1150,7 +1194,7 @@ function Exit-Mini {
   Anim $c.Mini $OP 0 150
   $script:miniT = New-Object Windows.Threading.DispatcherTimer; $script:miniT.Interval = [TimeSpan]::FromMilliseconds(160)
   $script:miniT.Add_Tick({
-    $script:miniT.Stop(); $c.Mini.Visibility = 'Collapsed'; $c.SV.Visibility = 'Visible'; $c.Foot.Visibility = 'Visible'
+    $script:miniT.Stop(); $c.Mini.Visibility = 'Collapsed'; $c.SV.Visibility = 'Visible'; $c.Foot.Visibility = 'Visible'; $c.ProgBox.Visibility = 'Collapsed'
     Resize-Win $script:normSize[0] $script:normSize[1]; $w.MinWidth = 500; $w.MinHeight = 500
     Anim $c.SV $OP 1 300 0 150; Anim $c.Foot $OP 1 300 0 150
   }); $script:miniT.Start()
@@ -1197,7 +1241,7 @@ $timer.Add_Tick({
       if ($l.Count -eq 2) { Set-Prog ([int]$l[0]); $c.ProgTxt.Text = $l[1] }
       if ($l[0] -eq '100') { $script:watching = $false; $c.ProgTxt.Text = 'Pronto. O Sandbox está preparado.'; Show-Toast 'Sandbox pronto' }
     }
-    if (-not $open -and $script:launched -and ((Get-Date) - $script:launched).TotalSeconds -gt 20) { $script:watching = $false; Set-Shown $c.ProgBox $false }
+    if (-not $open -and $script:launched -and ((Get-Date) - $script:launched).TotalSeconds -gt 20) { $script:watching = $false; $c.ProgBox.Visibility = 'Collapsed' }
   }
 })
 
@@ -1255,12 +1299,8 @@ function Start-Sandbox([bool]$prepare = $true) {
   $pn = Get-PresetName
   $script:launchName = $(if ($pn) { $pn } else { 'Personalizado' })
   $script:launchGlyph = $(if ($pn) { $script:presetCards[$script:presetSel].Tag.Glyph.Text } else { [char]0xE70F })
+  # O progresso aparece só no modo compacto (a barra antiga do rodapé ficava presa depois de fechar)
   Enter-Mini $script:launchName $script:launchGlyph $prepare
-  if ($prepare) {
-    $c.ProgBox.Visibility = 'Visible'; if (-not $c.ProgBox.LayoutTransform -or $c.ProgBox.LayoutTransform -isnot [Windows.Media.ScaleTransform]) { $c.ProgBox.LayoutTransform = New-Object Windows.Media.ScaleTransform 1, 0 }
-    Set-Shown $c.ProgBox $true
-    $c.ProgFill.BeginAnimation([Windows.FrameworkElement]::WidthProperty, $null); $c.ProgFill.Width = 0; $c.ProgTxt.Text = 'Iniciando o Sandbox...'
-  }
 }
 $c.BGo.Add_Click({ if (Test-Open) { Close-SandboxAsk } else { Start-Sandbox $true } })
 
