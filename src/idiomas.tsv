@@ -189,3 +189,6 @@ Desligado: o Defender continua protegendo lá dentro.	Off: Defender keeps protec
 #rx ^Procurando "(.+)" no winget\.\.\.$	Searching winget for "$1"...	Buscando "$1" en winget...	Recherche de « $1 » sur winget...	Suche „$1“ bei winget...	Cerco "$1" su winget...
 #rx ^Nada encontrado no winget para "(.+)"\.$	Nothing found on winget for "$1".	Nada encontrado en winget para "$1".	Rien trouvé sur winget pour « $1 ».	Bei winget nichts für „$1“ gefunden.	Niente trovato su winget per "$1".
 #rx ^Nenhum app com "(.*)" na lista\.$	No apps matching "$1" in the list.	Ninguna app con "$1" en la lista.	Aucune appli « $1 » dans la liste.	Keine App mit „$1“ in der Liste.	Nessuna app con "$1" nella lista.
+#rx ^Do winget: (.+)$	From winget: $1	De winget: $1	Depuis winget : $1	Von winget: $1	Da winget: $1
+Botão direito: tirar da lista	Right-click: remove from list	Clic derecho: quitar de la lista	Clic droit : retirer de la liste	Rechtsklick: aus Liste entfernen	Clic destro: togli dalla lista
+#rx ^(.+) \(botão direito: opções\)$	$1 (right-click: options)	$1 (clic derecho: opciones)	$1 (clic droit : options)	$1 (Rechtsklick: Optionen)	$1 (clic destro: opzioni)
