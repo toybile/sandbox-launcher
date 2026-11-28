@@ -1732,7 +1732,7 @@ function Get-IsoItems {
     @{ sw = $sGpu; on = [bool]$sGpu.IsChecked; w = 1; t = 'Placa de vídeo'
        r = 'O Sandbox conversa direto com o driver da placa; uma falha nele é um caminho raro, mas possível, para escapar.'
        u = 'Vídeos, sites pesados e jogos mais fluidos.' }
-    @{ sw = $sDef; on = [bool]$sDef.IsChecked; w = 1; t = 'Desligar o Defender'
+    @{ sw = $sDef; on = [bool]$sDef.IsChecked; w = 1; t = 'Antivírus (Defender)'
        r = 'Arquivos maliciosos rodam lá dentro sem nenhum aviso.'
        u = 'Instalação mais rápida e testar arquivos que o Defender bloquearia.' }
   )
@@ -1799,12 +1799,12 @@ function Show-IsoInfo {
     $go = New-Txt 'Fazer isso' 12 $T.Acc $false; $go.Cursor = 'Hand'; $go.TextDecorations = [Windows.TextDecorations]::Underline; $go.VerticalAlignment = 'Center'; $go.Margin = '10,0,0,0'
     $go.Tag = @($top | ForEach-Object { $_.sw }); $go.Add_MouseLeftButtonUp({ param($x) foreach ($s in $x.Tag) { $s.IsChecked = $false }; Update-Ui; Show-IsoInfo })
     [Windows.Controls.DockPanel]::SetDock($go, 'Right'); [void]$td.Children.Add($go)
-    $names = ($top | ForEach-Object { Tr $_.t }) -join (' ' + (Tr 'e') + ' ')
-    $tt = New-Object Windows.Controls.TextBlock; $tt.TextWrapping = 'Wrap'; $tt.FontSize = 12; $tt.Text = (Tr 'Para testar um arquivo suspeito, desligue:') + ' ' + $names + '.'
+    $names = (@($top | Where-Object { $_.sw -ne $sDef }) | ForEach-Object { Tr $_.t }) -join (' ' + (Tr 'e') + ' ')
+    $tt = New-Object Windows.Controls.TextBlock; $tt.TextWrapping = 'Wrap'; $tt.FontSize = 12; $tt.Text = $(if ($names) { (Tr 'Para testar um arquivo suspeito, desligue:') + ' ' + $names + '.' } else { Tr 'Para testar um arquivo suspeito:' }); if (@($top | Where-Object { $_.sw -eq $sDef }).Count) { $tt.Text += ' ' + (Tr 'Reative o antivírus.') }
     [void]$td.Children.Add($tt); $tip.Child = $td; [void]$sp.Children.Add($tip)
   }
   # 85 + 88: lista num cartão, no estilo das outras opções: ícone, nome, estado, ⓘ e chave
-  $glyphs = @{ 'Internet' = [char]0xE774; 'Pasta compartilhada' = [char]0xE8B7; 'Copiar e colar' = [char]0xE77F; 'Placa de vídeo' = [char]0xE7F4; 'Desligar o Defender' = [char]0xE83D }
+  $glyphs = @{ 'Internet' = [char]0xE774; 'Pasta compartilhada' = [char]0xE8B7; 'Copiar e colar' = [char]0xE77F; 'Placa de vídeo' = [char]0xE7F4; 'Antivírus (Defender)' = [char]0xE83D }
   $card = New-Object Windows.Controls.Border; $card.CornerRadius = 8; $card.Background = Br $T.Card; $card.BorderThickness = 1; $card.BorderBrush = Br $T.Line
   $list = New-Object Windows.Controls.StackPanel; $card.Child = $list
   $first = $true
@@ -1825,6 +1825,7 @@ function Show-IsoInfo {
     $ts = New-Object Windows.Controls.StackPanel; $ts.VerticalAlignment = 'Center'
     [void]$ts.Children.Add((New-Txt $x.t 13 $null $false))
     $state = $(if (-not $x.on) { 'Passagem fechada' } elseif ($x.w -ge 3) { 'Abre muito' } else { 'Abre pouco' })
+    if ($x.sw -eq $sDef) { $state = $(if ($x.on) { 'Desativado no Sandbox · abre pouco' } else { 'Ativo · protegendo' }) }
     if ($x.sw -eq $sShare -and $x.on) { $state = $(if ($sRO.IsChecked) { 'Só leitura · abre pouco' } else { 'Gravável · abre muito' }) }
     $st = New-Object Windows.Controls.StackPanel; $st.Orientation = 'Horizontal'
     $dot = New-Object Windows.Controls.Border; $dot.Width = 6; $dot.Height = 6; $dot.CornerRadius = 3; $dot.Background = Br $col; $dot.Margin = '0,1,6,0'; $dot.VerticalAlignment = 'Center'; [void]$st.Children.Add($dot)
