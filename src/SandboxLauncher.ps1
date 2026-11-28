@@ -409,21 +409,8 @@ $rowBuilt = New-Object Windows.Controls.Primitives.UniformGrid; $rowBuilt.Rows =
 [void]$sP.Rows.Children.Add($rowBuilt)
 $ruLbl = New-Object Windows.Controls.TextBlock; $ruLbl.Text = 'Suas'; $ruLbl.Style = $subStyle; $ruLbl.Margin = '2,12,0,6'
 [void]$sP.Rows.Children.Add($ruLbl)
-$rowUser = New-Object Windows.Controls.DockPanel
-$ruAdd = New-Object Windows.Controls.ContentControl; [Windows.Controls.DockPanel]::SetDock($ruAdd, 'Left'); [void]$rowUser.Children.Add($ruAdd)
-$ruSv = New-Object Windows.Controls.ScrollViewer; $ruSv.HorizontalScrollBarVisibility = 'Hidden'; $ruSv.VerticalScrollBarVisibility = 'Disabled'; $ruSv.Focusable = $false
-$ruSv.Add_PreviewMouseWheel({ param($s, $e) if ($s.ScrollableWidth -gt 0) { $s.ScrollToHorizontalOffset($s.HorizontalOffset - $e.Delta / 2); $e.Handled = $true } })
-$userStrip = New-Object Windows.Controls.StackPanel; $userStrip.Orientation = 'Horizontal'; $ruSv.Content = $userStrip
-# Borda esmaecida do lado que ainda tem mais para rolar
-function Update-Fade { $s = $ruSv
-  if ($s.ScrollableWidth -le 0) { $s.OpacityMask = $null; return }
-  $g = New-Object Windows.Media.LinearGradientBrush; $g.StartPoint = '0,0'; $g.EndPoint = '1,0'
-  $l = $(if ($s.HorizontalOffset -gt 1) { 0.1 } else { 0 }); $r = $(if ($s.HorizontalOffset -lt $s.ScrollableWidth - 1) { 0.86 } else { 1 })
-  foreach ($st in @(@(0, [int]($l -eq 0)), @($l, 1), @($r, 1), @(1, [int]($r -eq 1)))) { [void]$g.GradientStops.Add((New-Object Windows.Media.GradientStop ([Windows.Media.Color]::FromArgb([byte](255 * $st[1]), 0, 0, 0)), $st[0])) }
-  $s.OpacityMask = $g
-}
-$ruSv.Add_ScrollChanged({ Update-Fade })
-[void]$rowUser.Children.Add($ruSv)
+# Suas: grade de 3 colunas como as prontas; cresce para baixo em vez de cortar
+$rowUser = New-Object Windows.Controls.Primitives.UniformGrid; $rowUser.Columns = 3; $userStrip = $rowUser
 [void]$sP.Rows.Children.Add($rowUser)
 function New-Tile($glyph, $title, $desc, [scriptblock]$click) {
   $bd = New-Object Windows.Controls.Border; $bd.Margin = '0,0,6,0'; $bd.CornerRadius = 8; $bd.BorderThickness = 1
@@ -930,8 +917,7 @@ function Fill-Presets {
     }
     # Suas: mesmo bloco das prontas, mas com contorno e sem fundo
     $cd = New-Tile $g $n (Get-PresetSummary $p) $clk
-    $cd.Width = 156; $cd.Margin = '0,0,8,0'
-    $cd.Tag.Rest = '#00000000'; $cd.Tag.RestBorder = $T.Line; $cd.Background = Br '#00000000'; $cd.BorderBrush = Br $T.Line
+        $cd.Tag.Rest = '#00000000'; $cd.Tag.RestBorder = $T.Line; $cd.Background = Br '#00000000'; $cd.BorderBrush = Br $T.Line
     $cd.Tag.Text.Margin = '0,0,14,0'
     # Ícone clicável troca o ícone; "…" no canto aparece só ao passar o mouse (não ocupa espaço)
     $gl = $cd.Tag.Glyph; $gl.Cursor = 'Hand'; $gl.ToolTip = 'Trocar ícone'; $gl.Tag = $n
@@ -948,19 +934,24 @@ function Fill-Presets {
     $cd.Tag.Name = $n
     [void]$script:presetCards.Add($cd); [void]$userStrip.Children.Add($cd)
   }
-  if (-not $u.Count) {
-    $hint = New-Object Windows.Controls.TextBlock; $hint.Text = 'Ajuste as opções e salve com o + para criar a sua.'; $hint.Style = $subStyle; $hint.VerticalAlignment = 'Center'
-    [void]$userStrip.Children.Add($hint)
-  }
-  # Salvar: "+" quadrado, da altura dos blocos, no começo da linha das suas
-  $sc = New-Object Windows.Controls.Border; $sc.Width = 50; $sc.MinHeight = 52; $sc.CornerRadius = 8; $sc.Margin = '0,0,8,0'; $sc.Cursor = 'Hand'
+  # Salvar: bloco "+" do mesmo tamanho, sempre na última casa
+  $sc = New-Object Windows.Controls.Border; $sc.MinHeight = 52; $sc.CornerRadius = 8; $sc.Cursor = 'Hand'
   $sc.Background = Br '#00000000'; $sc.BorderThickness = 1; $sc.BorderBrush = Br $T.Line; $sc.ToolTip = 'Salvar a escolha atual como predefinição'
-  $pl = New-Object Windows.Controls.TextBlock; $pl.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $pl.Text = [char]0xE710; $pl.FontSize = 16; $pl.Foreground = Br $T.Acc; $pl.HorizontalAlignment = 'Center'; $pl.VerticalAlignment = 'Center'; $sc.Child = $pl
+  $sp = New-Object Windows.Controls.StackPanel; $sp.Orientation = 'Horizontal'; $sp.HorizontalAlignment = 'Center'; $sp.VerticalAlignment = 'Center'
+  $pl = New-Object Windows.Controls.TextBlock; $pl.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $pl.Text = [char]0xE710; $pl.FontSize = 14; $pl.Foreground = Br $T.Acc; $pl.VerticalAlignment = 'Center'; $pl.Margin = '0,0,8,0'
+  $pt = New-Object Windows.Controls.TextBlock; $pt.Text = $(if ($u.Count) { 'Salvar atual' } else { 'Salvar a sua' }); $pt.Foreground = Br $T.Acc; $pt.VerticalAlignment = 'Center'
+  [void]$sp.Children.Add($pl); [void]$sp.Children.Add($pt); $sc.Child = $sp
   $sc.Tag = @{ Sel = $true }
   $sc.Add_MouseEnter({ param($x) CAnim $x.Background $T.Hover 160 }); $sc.Add_MouseLeave({ param($x) CAnim $x.Background '#00000000' 260 })
   $sc.Add_MouseLeftButtonUp({ Open-Save $null })
-  $script:saveCard = $sc; $ruAdd.Content = $sc
-  $w.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Loaded, [Action]{ Update-Fade }) | Out-Null
+  $script:saveCard = $sc; [void]$userStrip.Children.Add($sc)
+  if (-not $u.Count) {
+    $hint = New-Object Windows.Controls.TextBlock; $hint.Text = 'Ajuste as opções e salve para criar a sua.'; $hint.Style = $subStyle; $hint.VerticalAlignment = 'Center'; $hint.TextWrapping = 'Wrap'; $hint.Margin = '6,0,0,0'
+    [void]$userStrip.Children.Add($hint); [Windows.Controls.Grid]::SetColumnSpan($hint, 2)
+  }
+  # Espaço entre as casas: 6 à direita (menos na 3ª coluna) e 6 abaixo (menos na última linha)
+  $kids = @($userStrip.Children); $last = [math]::Floor(($kids.Count - 1) / 3)
+  for ($i = 0; $i -lt $kids.Count; $i++) { if ($kids[$i] -is [Windows.Controls.Border]) { $kids[$i].Margin = "0,0,$(if ($i % 3 -lt 2) { 6 } else { 0 }),$(if ([math]::Floor($i / 3) -lt $last) { 6 } else { 0 })" } }
 }
 function Set-PresetLabel([int]$i) {
   $script:presetIdx = $i
