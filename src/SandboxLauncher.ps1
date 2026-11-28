@@ -1138,7 +1138,7 @@ $c.ToastAct.Add_Click({ $u = $script:toastUndo; $script:toastUndo = $null; $c.To
 # Caixa central (Windows 11): título, conteúdo, botão principal e Cancelar
 function Show-Dlg($title, $content, $okText, [scriptblock]$onOk, $danger = $false, $noCancel = $false) {
   $c.DlgCancel.Visibility = $(if ($noCancel) { 'Collapsed' } else { 'Visible' })
-  $c.DlgTitle.Text = $title; $c.DlgContent.Content = $content; $c.DlgOk.Content = $okText; $script:dlgOk = $onOk
+  $c.DlgTitle.Text = $title; $c.DlgTitle.TextWrapping = 'Wrap'; $c.DlgContent.Content = $content; $c.DlgOk.Content = $okText; $script:dlgOk = $onOk
   $bg = $(if ($danger) { '#C42B1C' } else { $T.Acc }); $c.DlgOk.Background = Br $bg; $c.DlgOk.BorderBrush = Br $bg; $c.DlgOk.Foreground = Br $(if ($danger) { '#FFFFFF' } else { $T.AccFg })
   $c.Dlg.Visibility = 'Visible'; $script:dlgOpen = $true
   if ($script:miniOn) { $c.DlgCard.Measure([Windows.Size]::new(380, [double]::PositiveInfinity)); $need = [math]::Ceiling($c.DlgCard.DesiredSize.Height + 40 + 8); if ($need -gt $w.ActualHeight) { Resize-Win 380 $need } }
@@ -1634,8 +1634,37 @@ $logon
 "@
   $wsb
 }
+# Antes de abrir, explica em linguagem simples quando o Sandbox não pode abrir: Windows Home, recurso desligado ou virtualização desligada
+function Get-SandboxProblem($exe = "$env:WINDIR\System32\WindowsSandbox.exe", $ed = $null, $hv = $null) {
+  if (Test-Path $exe) {
+    if ($null -eq $hv) { $hv = [bool](Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue).HypervisorPresent }
+    if ($hv) { return $null } else { return 'virt' }
+  }
+  if (-not $ed) { $ed = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue).EditionID }
+  if ($ed -match 'Core') { 'home' } else { 'off' }
+}
+function Show-SandboxProblem($kind) {
+  $sp = New-Object Windows.Controls.StackPanel; $sp.MaxWidth = 340
+  $msg = @{
+    home = @('Seu Windows não tem o Sandbox', 'O Windows Sandbox não existe na edição Home do Windows. Ele vem no Windows 11 Pro, Enterprise ou Education.', 'Nada foi alterado no seu PC. Para usar, é preciso trocar para o Windows 11 Pro em Configurações › Sistema › Ativação.')
+    off  = @('Ativar o Windows Sandbox', 'O Windows Sandbox já vem no seu Windows, mas está desligado.', 'Ativar pede permissão de administrador. Depois é preciso reiniciar o PC.')
+    virt = @('Falta um passo para o Sandbox abrir', 'O Windows Sandbox está ativado, mas a virtualização do PC está desligada ou o PC ainda não foi reiniciado.', 'Reinicie o PC. Se continuar assim, ligue a virtualização (Intel VT-x ou AMD-V) na BIOS. O Gerenciador de Tarefas, em Desempenho › CPU, mostra se ela está habilitada.')
+  }[$kind]
+  $t1 = New-Txt $msg[1] 13; $t1.Margin = '0,0,0,8'; [void]$sp.Children.Add($t1)
+  [void]$sp.Children.Add((New-Txt $msg[2] 12 $T.Sub))
+  if ($kind -eq 'off') {
+    Show-Dlg (Tr $msg[0]) $sp (Tr 'Ativar') {
+      Close-Dlg
+      try {
+        Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', 'Enable-WindowsOptionalFeature -Online -FeatureName Containers-DisposableClientVM -All -NoRestart' -ErrorAction Stop
+        Show-Toast (Tr 'Ativando. Reinicie o PC quando terminar.') ([char]0xE777) $T.Sub
+      } catch { Show-Toast (Tr 'Ativação cancelada') ([char]0xE711) $T.Sub }
+    }
+  } else { Show-Dlg (Tr $msg[0]) $sp (Tr 'Entendi') { Close-Dlg } $false $true }
+}
 function Start-Sandbox([bool]$prepare = $true) {
   if (Test-Open) { return }
+  $pb = Get-SandboxProblem; if ($pb) { Show-SandboxProblem $pb; return }
   $s = Get-State
   $s | ConvertTo-Json -Depth 5 | Set-Content $lastF -Encoding utf8
   $wsb = Build-Wsb $s $prepare (Join-Path $dataDir 'run') $statusD
