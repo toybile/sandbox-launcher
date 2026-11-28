@@ -252,3 +252,23 @@ Alemanha	Germany	Alemania	Allemagne	Deutschland	Germania
 Itália	Italy	Italia	Italie	Italien	Italia
 #rx ^(\d+) escolhidos · sem internet, não serão instalados$	$1 chosen · no internet, won’t be installed	$1 elegidas · sin internet, no se instalarán	$1 choisies · sans internet, non installées	$1 gewählt · ohne Internet nicht installiert	$1 scelte · senza internet, non verranno installate
 #rx ^Do winget: (\S+) \(botão direito: opções\)$	From winget: $1 (right-click: options)	De winget: $1 (clic derecho: opciones)	Depuis winget : $1 (clic droit : options)	Von winget: $1 (Rechtsklick: Optionen)	Da winget: $1 (clic destro: opzioni)
+Copiar e colar	Copy and paste	Copiar y pegar	Copier-coller	Kopieren und Einfügen	Copia e incolla
+Defender desligado	Defender off	Defender desactivado	Defender désactivé	Defender aus	Defender spento
+de isolamento. Cada cor é o quanto uma opção ligada tira.	isolation. Each color is how much an option that’s on takes away.	de aislamiento. Cada color es cuánto quita una opción activada.	d’isolation. Chaque couleur montre ce qu’une option activée retire.	Isolation. Jede Farbe zeigt, wie viel eine aktive Option wegnimmt.	di isolamento. Ogni colore è quanto toglie un’opzione attiva.
+Nenhuma passagem aberta: isolamento total.	No passage open: full isolation.	Ningún paso abierto: aislamiento total.	Aucun passage ouvert : isolation totale.	Kein Durchgang offen: volle Isolation.	Nessun passaggio aperto: isolamento totale.
+Nível pronto:	Quick level:	Nivel rápido:	Niveau rapide :	Schnellstufe:	Livello rapido:
+Máximo	Maximum	Máximo	Maximum	Maximal	Massimo
+Equilibrado	Balanced	Equilibrado	Équilibré	Ausgewogen	Bilanciato
+Prático	Practical	Práctico	Pratique	Praktisch	Pratico
+Tudo desligado: ideal para arquivos suspeitos	Everything off: best for suspicious files	Todo desactivado: ideal para archivos sospechosos	Tout désactivé : idéal pour les fichiers suspects	Alles aus: ideal für verdächtige Dateien	Tutto spento: ideale per file sospetti
+Internet e pasta só leitura	Internet and read-only folder	Internet y carpeta de solo lectura	Internet et dossier en lecture seule	Internet und schreibgeschützter Ordner	Internet e cartella in sola lettura
+Tudo ligado menos o Defender	Everything on except Defender	Todo activado menos Defender	Tout activé sauf Defender	Alles an außer Defender	Tutto attivo tranne Defender
+Fazer isso	Do it	Hacerlo	Le faire	Erledigen	Fallo
+e	and	y	et	und	e
+Para testar um arquivo suspeito, desligue:	To test a suspicious file, turn off:	Para probar un archivo sospechoso, desactiva:	Pour tester un fichier suspect, désactivez :	Um eine verdächtige Datei zu testen, schalte aus:	Per provare un file sospetto, spegni:
+Passagem fechada	Passage closed	Paso cerrado	Passage fermé	Durchgang zu	Passaggio chiuso
+Abre muito	Opens a lot	Abre mucho	Ouvre beaucoup	Öffnet viel	Apre molto
+Abre pouco	Opens a little	Abre poco	Ouvre un peu	Öffnet etwas	Apre poco
+Só leitura · abre pouco	Read-only · opens a little	Solo lectura · abre poco	Lecture seule · ouvre un peu	Schreibgeschützt · öffnet etwas	Sola lettura · apre poco
+Gravável · abre muito	Writable · opens a lot	Con escritura · abre mucho	Modifiable · ouvre beaucoup	Beschreibbar · öffnet viel	Scrivibile · apre molto
+Clique num bloco para ligar ou desligar. Passe o mouse no ⓘ para ver o risco e para que serve.	Click a block to turn it on or off. Hover over ⓘ to see the risk and what it’s for.	Haz clic en un bloque para activarlo o desactivarlo. Pasa el ratón por ⓘ para ver el riesgo y para qué sirve.	Cliquez sur un bloc pour l’activer ou le désactiver. Survolez ⓘ pour voir le risque et l’utilité.	Klicke auf einen Block zum Ein- oder Ausschalten. Fahre über ⓘ für Risiko und Zweck.	Clicca un blocco per accenderlo o spegnerlo. Passa sopra ⓘ per vedere il rischio e a cosa serve.
