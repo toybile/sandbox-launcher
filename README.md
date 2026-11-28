@@ -14,6 +14,7 @@ O Windows Sandbox é um Windows descartável que roda dentro do seu PC. Tudo o q
 - **Apps instalados automaticamente**, na versão mais recente: Firefox, Chrome, 7-Zip, WinRAR, VLC, Notepad++, Sysinternals, Python, Git, Node.js, Obsidian e Discord. Você escolhe quais ficam fixados na barra de tarefas.
 - **Apps do seu PC**: adicione qualquer programa ou instalador, ou peça para o launcher procurar os mais relevantes instalados. Lá dentro, ele tenta baixar o app de novo pelo winget; se não der, usa a pasta do programa no seu PC (só leitura) ou roda o instalador.
 - **Busca** na lista de apps.
+- **Idiomas**: português, inglês, espanhol, francês, alemão e italiano (ou o do sistema).
 - **Apps já configurados**: os navegadores abrem direto no Google ou no DuckDuckGo, sem telas de boas-vindas e sem pedir para virar o padrão.
 - **Limpeza da Microsoft** (cada item é opcional): esconder o Edge, barra de tarefas limpa, sem dicas e anúncios, Defender desligado.
 - **Progresso** da preparação aparece na própria janela.
