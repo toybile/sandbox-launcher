@@ -7,11 +7,11 @@ O Windows Sandbox é um Windows descartável que roda dentro do seu PC. Tudo o q
 ## O que ele faz
 
 - **Predefinições** prontas (Completo, Navegar, Isolado), e você salva as suas.
-- **Medidor de isolamento**, que mostra o quanto o Sandbox fica separado do seu PC com as opções escolhidas.
+- **Medidor de isolamento** (clique para ver o que cada opção abre), que mostra o quanto o Sandbox fica separado do seu PC com as opções escolhidas.
 - **Memória RAM, internet, placa de vídeo e copiar e colar**, ligados ou desligados.
 - **Pasta compartilhada** com o PC, gravável ou só de leitura.
 - **Wallpaper**: o mesmo do seu PC, o padrão ou uma imagem sua.
-- **Apps instalados automaticamente**, na versão mais recente: Firefox, Chrome, 7-Zip, WinRAR, VLC, Notepad++, Sysinternals, Python, Git, Node.js, Obsidian e Discord. Você escolhe quais ficam fixados na barra de tarefas.
+- **Apps instalados automaticamente**, na versão mais recente: Firefox, Chrome e WinRAR, e qualquer outro do winget pela busca (Brave, VLC, Python...). Você escolhe quais ficam fixados na barra de tarefas.
 - **Apps do seu PC**: adicione qualquer programa ou instalador, ou peça para o launcher procurar os mais relevantes instalados. Lá dentro, ele tenta baixar o app de novo pelo winget; se não der, usa a pasta do programa no seu PC (só leitura) ou roda o instalador.
 - **Busca** na lista de apps.
 - **Idiomas**: português, inglês, espanhol, francês, alemão e italiano (ou o do sistema).
