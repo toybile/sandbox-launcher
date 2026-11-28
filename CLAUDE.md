@@ -26,6 +26,7 @@ Lançador do Windows Sandbox em PowerShell + WPF (Windows 11). Repositório priv
 - Medidor: a caixa mostra, para cada opção, estado, risco, para que serve e um botão Ligar/Desligar ali mesmo.
 - Predefinições aceitam símbolo ou emoji (`icone` int ou `emoji` texto). O WPF só desenha emoji em preto e branco, então `New-IconEl` põe por cima a imagem colorida (Fluent 3D da Microsoft em webp; se não abrir, Twemoji), guardada em `icones\`.
 - Idiomas com bandeira (flagcdn.com, guardada em `icones\`): pt = Brasil, en = EUA.
+- Fluidez: rolagem com inércia e aceleração (impulso por giro, até 3,5x em giros seguidos, atrito exponencial); o quadro a quadro (`CompositionTarget.Rendering`) só fica ligado enquanto rola. A tradução roda só na área que cada função mexe (`$trArea`); a passada inteira (~60 ms) é reserva a cada 6 s, nunca durante rolagem ou com o mouse sobre a janela. Para achar travadas, usar `Dispatcher.Hooks` (OperationStarted/Completed) em vez de medir com um timer, que dá falso positivo.
 - Tradução: `Tr` tenta a frase exata, depois os padrões `#rx` e só então divide por " · ".
 - Medidor de isolamento é clicável: abre a caixa central (sem Cancelar) listando cada opção, como está e o que ela abre entre o Sandbox e o PC.
 - Modo portátil: `portatil.txt` ao lado do script guarda os dados na própria pasta (usado na cópia pessoal do usuário).
