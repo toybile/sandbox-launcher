@@ -15,6 +15,8 @@ $keep = (Msg (T 'Manter suas predefinições salvas, para usar se instalar de no
 Get-Content "$dest\atalhos.txt" -ErrorAction SilentlyContinue | ForEach-Object { Remove-Item $_ -Force -ErrorAction SilentlyContinue }
 Remove-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SandboxLauncher' -Recurse -Force -ErrorAction SilentlyContinue
 if (-not $keep) { Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue }
+# Pasta oculta que o Sandbox usa para receber a configuração e mandar o progresso (é recriada a cada abertura)
+Remove-Item (Join-Path $env:USERPROFILE '.sandbox-launcher') -Recurse -Force -ErrorAction SilentlyContinue
 # A pasta do programa é apagada depois que este script termina
 Start-Process cmd.exe -WindowStyle Hidden -ArgumentList '/c', "timeout /t 2 >nul & rmdir /s /q `"$dest`""
 Msg (T 'Sandbox Launcher desinstalado. A pasta compartilhada e o Windows Sandbox continuam no PC.')
