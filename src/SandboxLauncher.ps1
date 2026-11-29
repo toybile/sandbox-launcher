@@ -28,7 +28,12 @@ $lastF    = "$dataDir\ultima-escolha.json"
 $settingsF = "$dataDir\config.json"
 $shareDir = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Sandbox Compartilhado'
 try { $cfgJ = Get-Content $settingsF -Raw -Encoding utf8 -ErrorAction Stop | ConvertFrom-Json; if ($cfgJ.pastaCompartilhada) { $shareDir = $cfgJ.pastaCompartilhada } } catch {}
-$statusD  = Join-Path $dataDir 'status'
+# O Windows Sandbox não abre um .wsb nem compartilha pastas de dentro do AppData (erros 0x80070002/0x80070003 ao abrir).
+# Por isso o .wsb e as pastas entregues a ele (configuração e progresso) ficam numa pasta oculta no perfil do usuário.
+$bridgeD  = if ($dataDir -eq $cfgDir) { $dataDir } else { Join-Path $env:USERPROFILE '.sandbox-launcher' }
+if (-not (Test-Path $bridgeD)) { try { (New-Item -ItemType Directory -Force $bridgeD).Attributes += 'Hidden' } catch {} }
+function Test-AppData($path) { $path -and ($path -like "$env:USERPROFILE\AppData\*") }
+$statusD  = Join-Path $bridgeD 'status'
 $totalGB  = [math]::Floor((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
 $maxGB    = [math]::Max(4, $totalGB - 4)
 
@@ -1605,7 +1610,10 @@ function Build-Wsb($s, [bool]$prepare, $run, $stDir) {
   if (-not $s.net) { $pcSel = @($pcSel | Where-Object { -not (Test-Extra $_) }) }
   foreach ($a in $pcSel) {
     $k++; $o = @{ n = $a.n; id = $(if ($s.net) { $a.id }) }
-    if ($a.pasta -and (Test-Path $a.pasta)) { $o.pasta = "C:\PcApps\$k"; $o.exe = $a.exe; $maps += "<MappedFolder><HostFolder>$([Security.SecurityElement]::Escape($a.pasta))</HostFolder><SandboxFolder>C:\PcApps\$k</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>" }
+    # Pastas dentro do AppData não podem ser compartilhadas: o app vem pelo winget; um instalador é copiado para a pasta de configuração
+    if ($a.pasta -and (Test-Path $a.pasta) -and (Test-AppData $a.pasta)) { }
+    elseif ($a.arquivo -and (Test-Path $a.arquivo) -and (Test-AppData $a.arquivo)) { New-Item -ItemType Directory -Force "$run\pc$k" | Out-Null; Copy-Item $a.arquivo "$run\pc$k\" -Force; $o.arquivo = "C:\Config\pc$k\$(Split-Path $a.arquivo -Leaf)" }
+    elseif ($a.pasta -and (Test-Path $a.pasta)) { $o.pasta = "C:\PcApps\$k"; $o.exe = $a.exe; $maps += "<MappedFolder><HostFolder>$([Security.SecurityElement]::Escape($a.pasta))</HostFolder><SandboxFolder>C:\PcApps\$k</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>" }
     elseif ($a.arquivo -and (Test-Path $a.arquivo)) { $o.arquivo = "C:\PcApps\$k\$(Split-Path $a.arquivo -Leaf)"; $maps += "<MappedFolder><HostFolder>$([Security.SecurityElement]::Escape((Split-Path $a.arquivo)))</HostFolder><SandboxFolder>C:\PcApps\$k</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>" }
     $pcOpts += $o
   }
@@ -1667,8 +1675,8 @@ function Start-Sandbox([bool]$prepare = $true) {
   $pb = Get-SandboxProblem; if ($pb) { Show-SandboxProblem $pb; return }
   $s = Get-State
   $s | ConvertTo-Json -Depth 5 | Set-Content $lastF -Encoding utf8
-  $wsb = Build-Wsb $s $prepare (Join-Path $dataDir 'run') $statusD
-  $p = Join-Path $dataDir 'Sandbox.wsb'
+  $wsb = Build-Wsb $s $prepare (Join-Path $bridgeD 'run') $statusD
+  $p = Join-Path $bridgeD 'Sandbox.wsb'
   Set-Content $p $wsb -Encoding utf8
   Start-Process $p
   $script:launched = Get-Date; $script:watching = $prepare; $script:openedAt = $null
