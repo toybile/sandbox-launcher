@@ -22,9 +22,11 @@ Também é preciso que a **virtualização** esteja ligada. Na maioria dos PCs e
 
 1. Clique no botão verde **Code** desta página e depois em **Download ZIP**.
 2. Clique com o botão direito no ZIP baixado, escolha **Extrair tudo** e abra a pasta extraída.
-3. Dê dois cliques em **`Instalar.cmd`** e responda às perguntas.
+3. Dê dois cliques em **`Instalar.cmd`**.
 
-Se o Windows Sandbox ainda estiver desligado, o instalador oferece ligar. O Windows pede permissão de administrador e, no fim, é preciso reiniciar o PC. Depois disso, procure **Sandbox Launcher** no menu Iniciar.
+O instalador abre verificando o seu PC: Windows 11, edição, virtualização e se o Windows Sandbox está ligado. Se o PC não tiver como rodar o Sandbox, ele avisa e não instala nada. Se o Sandbox só estiver desligado, ele oferece ligar: o Windows pede permissão de administrador e, no fim, é preciso reiniciar o PC. Depois disso, procure **Sandbox Launcher** no menu Iniciar.
+
+<p align="center"><img src="docs/instalador.png" alt="Instalador verificando o PC" width="380"></p>
 
 ### "O Windows protegeu o computador"
 
