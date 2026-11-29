@@ -40,3 +40,5 @@ Lançador do Windows Sandbox em PowerShell + WPF (Windows 11). Repositório priv
 - Instalador e desinstalador falam no idioma do Windows, lendo `idiomas.tsv` (`\n` nas linhas vira quebra de linha), e tiram a marca de download dos arquivos copiados (`Unblock-File`).
 - README traz capturas em `docs/`, checagem da edição antes de baixar, o aviso do SmartScreen e uma seção "É seguro?".
 - Assinatura de código ainda não existe (custa dinheiro); o README explica o aviso.
+- Instalador em janela WPF (install.ps1): página de verificação (Windows 11, edição, virtualização, Sandbox ligado) que bloqueia em Home/Windows 10, opções (atalho, ativar Sandbox), progresso e resultado. Testes: SANDBOX_INSTALL_TEST (dot-source), SANDBOX_INSTALL_FAKE (JSON simulando outro PC), SANDBOX_INSTALL_LANG, SANDBOX_INSTALL_DARK; SANDBOX_LAUNCHER_SILENT instala sem janela.
+- As 6 bandeiras de idioma ficam embutidas em base64 ($flagPng) e são gravadas no cache de ícones, para aparecer sem internet.
