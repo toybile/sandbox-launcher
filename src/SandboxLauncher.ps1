@@ -1,4 +1,4 @@
-﻿# -Abrir "Nome" abre direto com essa predefinição (usado pelos atalhos de predefinição)
+﻿# -Abrir "Name" opens right away with that preset (used by the preset shortcuts)
 param([string]$Abrir)
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms, System.Drawing
 Add-Type -TypeDefinition @"
@@ -20,7 +20,7 @@ public static class Dwm {
 "@
 
 $cfgDir   = $PSScriptRoot
-# Modo portátil: com um portatil.txt ao lado do script, os dados ficam nesta mesma pasta
+# Portable mode: with a portatil.txt next to the script, the data stays in this same folder
 $dataDir  = if (Test-Path (Join-Path $cfgDir 'portatil.txt')) { $cfgDir } else { Join-Path $env:LOCALAPPDATA 'Sandbox Launcher' }
 New-Item -ItemType Directory -Force $dataDir | Out-Null
 $presetsF = "$dataDir\predefinicoes.json"
@@ -28,8 +28,8 @@ $lastF    = "$dataDir\ultima-escolha.json"
 $settingsF = "$dataDir\config.json"
 $shareDir = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Sandbox Compartilhado'
 try { $cfgJ = Get-Content $settingsF -Raw -Encoding utf8 -ErrorAction Stop | ConvertFrom-Json; if ($cfgJ.pastaCompartilhada) { $shareDir = $cfgJ.pastaCompartilhada } } catch {}
-# O Windows Sandbox não abre um .wsb nem compartilha pastas de dentro do AppData (erros 0x80070002/0x80070003 ao abrir).
-# Por isso o .wsb e as pastas entregues a ele (configuração e progresso) ficam numa pasta oculta no perfil do usuário.
+# Windows Sandbox can't open a .wsb or share folders from inside AppData (errors 0x80070002/0x80070003 on launch).
+# So the .wsb and the folders handed to it (settings and progress) live in a hidden folder in the user profile.
 $bridgeD  = if ($dataDir -eq $cfgDir) { $dataDir } else { Join-Path $env:USERPROFILE '.sandbox-launcher' }
 if (-not (Test-Path $bridgeD)) { try { (New-Item -ItemType Directory -Force $bridgeD).Attributes += 'Hidden' } catch {} }
 function Test-AppData($path) { $path -and ($path -like "$env:USERPROFILE\AppData\*") }
@@ -43,13 +43,13 @@ $catalog = @(
   @{ n = 'WinRAR';       d = 'Abrir .zip, .rar e .7z' }
 )
 
-# Tema
+# Theme
 $light = 1
 try { $light = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize').AppsUseLightTheme } catch {}
 $dark = ($light -eq 0)
 if ($dark) { $T = @{ Card = '#0FFFFFFF'; Hover = '#0DFFFFFF'; Line = '#1AFFFFFF'; Fg = '#FFFFFF'; Sub = '#B8FFFFFF'; Acc = '#60CDFF'; AccFg = '#000000'; Off = '#A0FFFFFF'; Seg = '#14FFFFFF'; Btn = '#14FFFFFF'; Foot = '#08FFFFFF'; Toast = '#F2303030'; Input = '#1AFFFFFF'; Sheet = '#FF2C2C2C' } }
 else       { $T = @{ Card = '#B3FFFFFF'; Hover = '#0A000000'; Line = '#14000000'; Fg = '#1A1A1A'; Sub = '#5F5F5F'; Acc = '#0067C0'; AccFg = '#FFFFFF'; Off = '#8A8A8A'; Seg = '#0D000000'; Btn = '#B3FFFFFF'; Foot = '#66FFFFFF'; Toast = '#F7FFFFFF'; Input = '#CCFFFFFF'; Sheet = '#FFF9F9F9' } }
-# Cor de destaque do Windows (a mesma que o Windows 11 usa em botões e interruptores)
+# Windows accent color (the same one Windows 11 uses on buttons and toggles)
 try {
   $uiS = [Windows.UI.ViewManagement.UISettings, Windows.UI.ViewManagement, ContentType = WindowsRuntime]::new()
   $cv = $uiS.GetColorValue([Windows.UI.ViewManagement.UIColorType]$(if ($dark) { 'AccentLight2' } else { 'AccentDark1' }))
@@ -285,10 +285,10 @@ $w = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xam
 $c = @{}; $xaml.SelectNodes('//*[@*[local-name()="Name"]]') | ForEach-Object { $n = $_.GetAttribute('Name', 'http://schemas.microsoft.com/winfx/2006/xaml'); $o = $w.FindName($n); if ($o) { $c[$n] = $o } }
 
 
-# Utilitários
+# Utilities
 function Col($hex) { [Windows.Media.ColorConverter]::ConvertFromString($hex) }
 function Br($hex) { New-Object Windows.Media.SolidColorBrush (Col $hex) }
-# Idiomas: a interface é escrita em português; uma passada pela árvore troca os textos pelo idioma escolhido (idiomas.tsv)
+# Languages: the UI is written in Portuguese; a pass over the tree swaps the text for the chosen language (languages.tsv)
 $langF = "$dataDir\idioma.txt"
 $langs = [ordered]@{ pt = 'Português'; en = 'English'; es = 'Español'; fr = 'Français'; de = 'Deutsch'; it = 'Italiano' }
 $script:lang = $(if (Test-Path $langF) { ([IO.File]::ReadAllText($langF)).Trim() } else { 'sistema' })
@@ -296,7 +296,7 @@ function Get-LangCode { if ($script:lang -ne 'sistema') { return $script:lang };
 $script:tr = @{}; $script:trRx = @()
 function Load-Lang {
   $script:tr = New-Object "Collections.Generic.Dictionary[string,string]"; $script:trRx = @(); $code = Get-LangCode; if ($code -eq 'pt') { return }
-  $col = [array]::IndexOf(@('en', 'es', 'fr', 'de', 'it'), $code) + 1; $f = Join-Path $cfgDir 'idiomas.tsv'
+  $col = [array]::IndexOf(@('en', 'es', 'fr', 'de', 'it'), $code) + 1; $f = Join-Path $cfgDir 'languages.tsv'
   if ($col -lt 1 -or -not (Test-Path $f)) { return }
   foreach ($ln in [IO.File]::ReadAllLines($f, [Text.Encoding]::UTF8)) { $p = $ln.Split("`t"); if ($p.Count -lt 6) { continue }
     if ($p[0].StartsWith('#rx ')) { $script:trRx += , @($p[0].Substring(4), $p[$col]) } else { $script:tr[$p[0]] = $p[$col] } }
@@ -309,7 +309,7 @@ function Tr([string]$s) {
   if ($s.Contains(' · ')) { return ((($s -split ' · ') | ForEach-Object { Tr $_ }) -join ' · ') }
   $s
 }
-# Guarda o original de cada texto trocado, para poder voltar ao português ou mudar de idioma sem reabrir
+# Keeps the original of each swapped text, to go back to Portuguese or change language without reopening
 $script:trT = @{}; $script:trC = @{}; $script:trTip = @{}
 function Tr-Val($map, $el, $cur) { $src = $cur; $e = $map[$el]; if ($e -and $e[1] -ceq $cur) { $src = $e[0] }; $n = Tr $src; if ($n -cne $cur) { $map[$el] = @($src, $n) }; $n }
 function Tr-Tree($el) {
@@ -345,7 +345,7 @@ try {
   $c.AppIco.Source = $dec.Frames | Where-Object { $_.PixelWidth -eq 32 } | Select-Object -First 1
 } catch {}
 
-# Seletor em pílula
+# Pill selector
 function New-Seg([string[]]$items, [scriptblock]$changed) {
   $seg = @{ Index = -1; Buttons = (New-Object Collections.ArrayList); Changed = $changed }
   $outer = New-Object Windows.Controls.Border; $outer.CornerRadius = 15; $outer.Background = Br $T.Seg; $outer.Padding = 3; $outer.HorizontalAlignment = 'Left'
@@ -382,7 +382,7 @@ function Select-Seg($seg, [int]$i, $anim) {
   Anim $seg.Ind $OP 1 180
 }
 
-# Seções e linhas
+# Sections and rows
 $sections = New-Object Collections.ArrayList
 function Add-Section($title) {
   $sec = New-Object Windows.Controls.StackPanel
@@ -417,7 +417,7 @@ function Set-Shown($el, [bool]$show, $instant = $false) {
   $el.IsHitTestVisible = $show
 }
 
-# Cabeçalho
+# Header
 $hd = New-Object Windows.Controls.StackPanel; $hd.Margin = '4,8,0,0'
 $hdTop = New-Object Windows.Controls.DockPanel
 $shield = New-Object Windows.Controls.Border; $shield.CornerRadius = 16; $shield.Padding = '14,7'; $shield.BorderThickness = 1; $shield.BorderBrush = Br '#00000000'; $shield.VerticalAlignment = 'Center'; $shield.Background = Br '#000F7B0F'
@@ -428,7 +428,7 @@ $shIco = New-Object Windows.Controls.TextBlock; $shIco.FontFamily = 'Segoe Fluen
 $shTxt = New-Object Windows.Controls.TextBlock; $shTxt.FontSize = 14; $shTxt.FontWeight = 'SemiBold'; $shTxt.Margin = '7,0,0,0'; $shTxt.VerticalAlignment = 'Center'; $shTxt.Foreground = Br '#0F7B0F'
 [void]$shSp.Children.Add($shIco); [void]$shSp.Children.Add($shTxt); $shield.Child = $shSp
 $ttl = New-Object Windows.Controls.TextBlock; $ttl.Text = 'Abrir o Sandbox'; $ttl.FontSize = 28; $ttl.FontWeight = 'SemiBold'
-# Idioma: botãozinho discreto ao lado do medidor
+# Language: small, quiet button next to the meter
 $bLang = New-Object Windows.Controls.Border; $bLang.CornerRadius = 16; $bLang.Padding = '10,7'; $bLang.Margin = '0,0,8,0'; $bLang.VerticalAlignment = 'Center'; $bLang.Cursor = 'Hand'; $bLang.Background = Br '#00000000'; $bLang.ToolTip = 'Idioma'
 [Windows.Controls.DockPanel]::SetDock($bLang, 'Right')
 $blSp = New-Object Windows.Controls.StackPanel; $blSp.Orientation = 'Horizontal'
@@ -443,13 +443,13 @@ $sub = New-Object Windows.Controls.TextBlock; $sub.Style = $subStyle; $sub.Text 
 [void]$hd.Children.Add($hdTop); [void]$hd.Children.Add($sub)
 [void]$c.Body.Children.Add($hd); [void]$sections.Add($hd)
 
-# Predefinição
+# Preset
 $sP = Add-Section 'Predefinição'
 $sP.Card.Padding = '14,12'
-# Duas linhas fixas: as prontas em blocos (ícone, nome e resumo) e as suas em etiquetas com contorno, que rolam para o lado
+# Two fixed rows: the built-in ones as tiles (icon, name and summary) and yours as outlined tags that scroll sideways
 $rowBuilt = New-Object Windows.Controls.Primitives.UniformGrid; $rowBuilt.Rows = 1
 [void]$sP.Rows.Children.Add($rowBuilt)
-# Suas: grade de 3 colunas como as prontas; cresce para baixo em vez de cortar
+# Yours: a 3-column grid like the built-in ones; it grows downward instead of clipping
 $rowUser = New-Object Windows.Controls.Primitives.UniformGrid; $rowUser.Columns = 3; $rowUser.Margin = '0,8,0,0'; $userStrip = $rowUser
 [void]$sP.Rows.Children.Add($rowUser)
 function New-Tile($glyph, $title, $desc, [scriptblock]$click) {
@@ -491,7 +491,7 @@ function Select-Preset([int]$i) {
   $script:presetSel = $i
   for ($k = 0; $k -lt $script:presetCards.Count; $k++) {
     $cd = $script:presetCards[$k]; $on = ($k -eq $i); $cd.Tag.Sel = $on
-    # Selecionada preenchida com o destaque; as outras só com fundo suave, sem borda
+    # Selected one filled with the accent; the others only with a soft background, no border
     CAnim $cd.Background $(if ($on) { $T.Acc } else { $cd.Tag.Rest }) 220
     CAnim $cd.BorderBrush $(if ($on) { $T.Acc } else { $cd.Tag.RestBorder }) 220
     $fg = $(if ($on) { $T.AccFg } else { $T.Fg })
@@ -500,13 +500,13 @@ function Select-Preset([int]$i) {
     if ($cd.Tag.Dots) { $cd.Tag.Dots.Foreground = Br $(if ($on) { $T.AccFg } else { $T.Fg }) }
   }
 }
-# Nome em destaque + detalhes em etiquetas
+# Highlighted name + details as tags
 $pBar = New-Object Windows.Controls.WrapPanel; $pBar.Margin = '2,6,0,2'
 $pKind = New-Object Windows.Controls.TextBlock; $pKind.Style = $subStyle; $pKind.VerticalAlignment = 'Center'; $pKind.Margin = '0,0,6,0'
 $pName = New-Object Windows.Controls.TextBlock; $pName.FontWeight = 'SemiBold'; $pName.FontSize = 14; $pName.VerticalAlignment = 'Center'; $pName.Margin = '0,0,10,0'
 $pChips = New-Object Windows.Controls.WrapPanel; $pChips.VerticalAlignment = 'Center'
 [void]$pBar.Children.Add($pKind); [void]$pBar.Children.Add($pName); [void]$pBar.Children.Add($pChips)
-# (linha com nome e detalhes não aparece mais: o rodapé já mostra isso)
+# (the name and details row no longer shows: the footer already shows that)
 function Set-Chips($panel, [string[]]$items) {
   $panel.Children.Clear()
   foreach ($chipTxt in $items) {
@@ -514,8 +514,8 @@ function Set-Chips($panel, [string[]]$items) {
     $x = New-Object Windows.Controls.TextBlock; $x.Text = $chipTxt; $x.FontSize = 11; $x.Foreground = Br $T.Sub; $b.Child = $x; [void]$panel.Children.Add($b)
   }
 }
-# Conteúdo da caixa de salvar/editar predefinição (mostrado dentro de Show-Dlg)
-# Ícone pode ser um símbolo do Windows (Segoe Fluent Icons) ou um emoji (Segoe UI Emoji)
+# Content of the save/edit preset dialog (shown inside Show-Dlg)
+# The icon can be a Windows symbol (Segoe Fluent Icons) or an emoji (Segoe UI Emoji)
 function Test-Glyph($g) { [bool]($g -and $g.Length -eq 1 -and [int][char]$g -ge 0xE000 -and [int][char]$g -le 0xF8FF) }
 function Set-IconText($tb, $g) { $tb.Text = $g; $tb.FontFamily = $(if (Test-Glyph $g) { 'Segoe Fluent Icons, Segoe MDL2 Assets' } else { 'Segoe UI Emoji' }) }
 function Get-EmoHex($e) { $h = @(); for ($i = 0; $i -lt $e.Length; $i++) { $cp = [char]::ConvertToUtf32($e, $i); if ($cp -gt 0xFFFF) { $i++ }; $h += '{0:x}' -f $cp }; $h }
@@ -540,7 +540,7 @@ function Get-PresetIcon($p) { if ($p.emoji) { [string]$p.emoji } elseif ($p.icon
 if (-not ('EmoKey' -as [type])) { Add-Type 'using System; using System.Runtime.InteropServices; public static class EmoKey { [DllImport("user32.dll")] static extern void keybd_event(byte k, byte s, uint f, UIntPtr e); public static void Open() { keybd_event(0x5B,0,0,UIntPtr.Zero); keybd_event(0xBE,0,0,UIntPtr.Zero); keybd_event(0xBE,0,2,UIntPtr.Zero); keybd_event(0x5B,0,2,UIntPtr.Zero); } }' }
 $editContent = New-Object Windows.Controls.StackPanel
 function New-Lbl($t) { $l = New-Object Windows.Controls.TextBlock; $l.Text = $t; $l.FontSize = 13; $l.Margin = '0,0,0,6'; $l }
-# Linha de cima: prévia grande do ícone ao lado do nome
+# Top row: large icon preview next to the name
 $topG = New-Object Windows.Controls.DockPanel
 $prevB = New-Object Windows.Controls.Border; $prevB.Width = 64; $prevB.Height = 64; $prevB.CornerRadius = 12; $prevB.Background = New-Object Windows.Media.SolidColorBrush $accTint; $prevB.BorderThickness = 1; $prevB.BorderBrush = Br $T.Acc; $prevB.Margin = '0,0,14,0'; $prevB.VerticalAlignment = 'Bottom'
 $prevT = New-Object Windows.Controls.TextBlock
@@ -550,7 +550,7 @@ $nameSp = New-Object Windows.Controls.StackPanel; $nameSp.VerticalAlignment = 'B
 $tbName = New-Object Windows.Controls.TextBox; $tbName.Height = 34; $tbName.VerticalContentAlignment = 'Center'; [void]$nameSp.Children.Add($tbName)
 [void]$topG.Children.Add($nameSp); [void]$editContent.Children.Add($topG)
 $saveErr = New-Object Windows.Controls.TextBlock; $saveErr.FontSize = 12; $saveErr.Foreground = Br '#C42B1C'; $saveErr.Margin = '78,6,0,0'; $saveErr.Visibility = 'Collapsed'; [void]$editContent.Children.Add($saveErr)
-# Abas: símbolos do Windows ou emojis
+# Tabs: Windows symbols or emojis
 $icoHead = New-Object Windows.Controls.DockPanel; $icoHead.Margin = '0,18,0,8'
 $icoL = New-Lbl 'Ícone'; $icoL.Margin = '0'; $icoL.VerticalAlignment = 'Center'
 $icoTabs = New-Seg @('Símbolos', 'Emojis') { param($i, $prev) Show-IcoTab $i }
@@ -589,7 +589,7 @@ function Set-SaveGlyph($g) {
   foreach ($b in $script:icoBtns) { $on = ($b.Tag -eq $g); CAnim $b.Background $(if ($on) { $accTint } else { Col $T.Seg }) 160; CAnim $b.BorderBrush $(if ($on) { $T.Acc } else { $T.Line }) 160; if (Test-Glyph $b.Tag) { $b.Resources['tb'].Foreground = Br $(if ($on) { $T.Acc } else { $T.Fg }) } }
 }
 
-# Sistema
+# System
 $sS = Add-Section 'Sistema'
 $ramP = New-Object Windows.Controls.StackPanel; $ramP.Orientation = 'Horizontal'
 $sl = New-Object Windows.Controls.Slider; $sl.Minimum = 2; $sl.Maximum = $maxGB; $sl.Width = 190; $sl.IsSnapToTickEnabled = $true; $sl.TickFrequency = 1; $sl.VerticalAlignment = 'Center'; $sl.Focusable = $false
@@ -600,7 +600,7 @@ $sNet = New-Sw;  [void](Add-Row $sS 'Internet' 'Sem ela os apps não podem ser b
 $sGpu = New-Sw;  [void](Add-Row $sS 'Placa de vídeo' 'Mais fluido; desligue para isolar mais' $sGpu)
 $sClip = New-Sw; [void](Add-Row $sS 'Copiar e colar com o PC' $null $sClip)
 
-# Pasta
+# Folder
 $sF = Add-Section 'Pasta compartilhada'
 $sShare = New-Sw; [void](Add-Row $sF 'Usar pasta compartilhada' 'Aparece como "Compartilhado" na Área de Trabalho' $sShare)
 $shareSub = New-Panel; [void]$sF.Rows.Children.Add($shareSub)
@@ -611,7 +611,7 @@ $bOpen = New-Object Windows.Controls.Button; $bOpen.Content = 'Abrir pasta'
 [void]$fBtns.Children.Add($bPick); [void]$fBtns.Children.Add($bOpen)
 $shareDesc = Add-Row $sF 'Pasta no seu PC' $shareDir $fBtns $shareSub
 
-# Aparência
+# Appearance
 $sA = Add-Section 'Aparência'
 $script:wallFile = $null
 $wallSeg = New-Seg @('Meu PC', 'Windows', 'Imagem...') {
@@ -628,7 +628,7 @@ $sIcons = New-Sw; [void](Add-Row $sA 'Ícones na Área de Trabalho' $null $sIcon
 # Apps
 $sAp = Add-Section 'Apps'
 $rowOf = @{}
-# Busca
+# Search
 $srchG = New-Object Windows.Controls.Grid; $srchG.Margin = '10,10,10,6'
 $tbFind = New-Object Windows.Controls.TextBox; $tbFind.Padding = '20,0,0,0'
 $fGl = New-Object Windows.Controls.TextBlock; $fGl.FontFamily = 'Segoe Fluent Icons, Segoe MDL2 Assets'; $fGl.Text = [char]0xE721; $fGl.FontSize = 12; $fGl.Foreground = Br $T.Sub; $fGl.Margin = '10,0,0,0'; $fGl.VerticalAlignment = 'Center'; $fGl.IsHitTestVisible = $false
@@ -637,7 +637,7 @@ $fPh = New-Object Windows.Controls.TextBlock; $fPh.Text = 'Buscar app'; $fPh.Fon
 [void]$sAp.Rows.Children.Add($srchG)
 $findEmpty = New-Object Windows.Controls.TextBlock; $findEmpty.Style = $subStyle; $findEmpty.Margin = '10,6,10,8'; $findEmpty.Visibility = 'Collapsed'
 [void]$sAp.Rows.Children.Add($findEmpty)
-# Sugestões rápidas sob a busca (só as que ainda não estão na lista)
+# Quick suggestions under the search box (only those not in the list yet)
 $suggBox = New-Object Windows.Controls.WrapPanel; $suggBox.Margin = '36,2,10,4'
 function New-GroupTitle($title, $sub, $glyph) {
   $g = New-Object Windows.Controls.DockPanel; $g.Margin = '10,12,10,4'
@@ -650,7 +650,7 @@ function New-GroupTitle($title, $sub, $glyph) {
 }
 [void]$sAp.Rows.Children.Add((New-GroupTitle 'Baixados dentro do Sandbox' 'Instalados na versão mais recente toda vez que o Sandbox abre. Precisam de internet.' ([char]0xE896)))
 [void]$sAp.Rows.Children.Add($suggBox)
-# Sem internet: a lista continua visível (apagada) e um aviso diz por que nada será instalado
+# No internet: the list stays visible (dimmed) and a notice says why nothing will be installed
 $appNote = New-Panel
 $netWarn = New-Object Windows.Controls.Border; $netWarn.CornerRadius = 8; $netWarn.Padding = '12,10'; $netWarn.Margin = '8,4,8,6'; $netWarn.BorderThickness = 1
 $wc = Col $(if ($dark) { '#FCE100' } else { '#9D5D00' }); $netWarn.Background = New-Object Windows.Media.SolidColorBrush ([Windows.Media.Color]::FromArgb(0x1A, $wc.R, $wc.G, $wc.B)); $netWarn.BorderBrush = New-Object Windows.Media.SolidColorBrush ([Windows.Media.Color]::FromArgb(0x66, $wc.R, $wc.G, $wc.B))
@@ -668,7 +668,7 @@ $bRow = Add-Row $sAp 'Buscador dos navegadores' 'Firefox e Chrome abrem direto n
 $buscaRow = $bRow.Parent.Parent.Parent
 function Test-Extra($a) { [bool]($a.id -and -not $a.pasta -and -not $a.arquivo) }
 
-# Ícones dos apps: favicon do site oficial, guardado em "icones" (baixado em segundo plano, uma vez)
+# App icons: the official site's favicon, cached in "icones" (downloaded in the background, once)
 $icoDir = Join-Path $dataDir 'icones'
 $script:webImgs = @{}; $script:icoQueue = New-Object Collections.ArrayList; $script:icoAsked = @{}
 function Get-IcoFile($key) { Join-Path $icoDir (($key -replace '[^\w\.-]', '_') + '.png') }
@@ -726,7 +726,7 @@ $icoPoll.Add_Tick({
   if ($script:icoQueue.Count) { $icoKick.Start() }
 })
 
-# Linha compacta de app: ícone, nome, tempo estimado, alfinete e chave (a descrição fica na dica)
+# Compact app row: icon, name, estimated time, pin and toggle (the description is in the tooltip)
 $estSecs = @{ 'Firefox' = 40; 'Chrome' = 45; 'WinRAR' = 15 }
 function New-AppRow($name, $desc, $icon, $pin, $sw, [int]$secs) {
   $bd = New-Object Windows.Controls.Border; $bd.CornerRadius = 5; $bd.Padding = '10,5'; $bd.Background = Br '#00000000'; $bd.ToolTip = $desc; $bd.Tag = $name
@@ -744,7 +744,7 @@ function New-AppRow($name, $desc, $icon, $pin, $sw, [int]$secs) {
   [void]$dp.Children.Add($left); $bd.Child = $dp
   $bd
 }
-# Lista única: cabeçalho com o que vai e o tempo de preparo, apps fixos, os do winget e, recolhido, "Do seu PC"
+# Single list: header with what goes in and the setup time, fixed apps, winget apps and, collapsed, "From your PC"
 $sep0 = New-Object Windows.Controls.Border; $sep0.Height = 1; $sep0.Background = Br $T.Line; $sep0.Margin = '10,0'; [void]$appPanel.Children.Add($sep0)
 $listHdr = New-Object Windows.Controls.TextBlock; $listHdr.FontSize = 12; $listHdr.FontWeight = 'SemiBold'; $listHdr.Foreground = Br $T.Sub; $listHdr.Margin = '10,10,10,4'
 [void]$appPanel.Children.Add($listHdr)
@@ -790,7 +790,7 @@ function Render-Sugg {
   $suggBox.Visibility = $(if ($tbFind.Text.Trim()) { 'Collapsed' } else { 'Visible' })
 }
 
-# Apps do seu PC (começa vazio; o usuário adiciona ou procura)
+# Apps from your PC (starts empty; the user adds or searches)
 $pcFile = "$dataDir\apps-pc.json"
 $script:pcApps = New-Object Collections.ArrayList
 try { $pcJ = Get-Content $pcFile -Raw -Encoding utf8 -ErrorAction Stop | ConvertFrom-Json; foreach ($x in $pcJ) { if ($x.n) { [void]$script:pcApps.Add(@{ n = $x.n; id = $x.id; pasta = $x.pasta; exe = $x.exe; arquivo = $x.arquivo; ico = $x.ico; cat = $x.cat; dom = $x.dom }) } } } catch {}
@@ -838,7 +838,7 @@ function Get-PcDesc($a) {
   else { 'Usa a pasta do seu PC, só leitura' }
 }
 function Save-PcApps { ConvertTo-Json -InputObject @($script:pcApps) -Depth 3 | Set-Content $pcFile -Encoding utf8 }
-# Categoria automática pelo nome e pelo id do winget; o usuário corrige pelo botão direito
+# Automatic category from the name and the winget id; the user fixes it with a right click
 $pcCats = @('Jogos', 'Programação', 'Escritório', 'Internet', 'Mídia', 'Outros')
 function Get-PcCat($a) {
   if ($a.cat -and $pcCats -contains $a.cat) { return $a.cat }
@@ -889,7 +889,7 @@ function Render-PcApps {
   foreach ($k in @($rowOf.Keys)) { if ($k -like 'pc:*') { $rowOf.Remove($k) } }
   $pcList.Children.Clear(); $pcSw.Clear(); $pcPin.Clear(); $script:pcHdrs = @{}
   foreach ($ct in $pcCats) {
-    # Ligados primeiro dentro de cada categoria
+    # Enabled ones first within each category
     $grp = @($script:pcApps | Where-Object { -not (Test-Extra $_) -and (Get-PcCat $_) -eq $ct } | Sort-Object @{ e = { -not ($keep[$_.n] -and $keep[$_.n][0]) } }, @{ e = { $_.n } })
     if (-not $grp.Count) { continue }
     $hdr = New-Object Windows.Controls.TextBlock; $hdr.Text = $ct; $hdr.FontSize = 12; $hdr.FontWeight = 'SemiBold'; $hdr.Foreground = Br $T.Sub; $hdr.Margin = '10,10,0,2'
@@ -909,7 +909,7 @@ function Render-PcApps {
       $pcSw[$a.n] = $s; $pcPin[$a.n] = $pin
     }
   }
-  # Os do winget, na lista principal, logo abaixo dos fixos
+  # Winget apps, in the main list, right below the fixed ones
   $extraPanel.Children.Clear()
   foreach ($a in @($script:pcApps | Where-Object { Test-Extra $_ } | Sort-Object { $_.n })) {
     $pin = New-Object Windows.Controls.CheckBox; $s = New-Sw
@@ -930,7 +930,7 @@ function Add-PcApp($a) {
   [void]$script:pcApps.Add($a); $true
 }
 
-# Procura em segundo plano: winget (para baixar de novo) + registro do Windows (pasta e executável)
+# Background scan: winget (to download again) + Windows registry (folder and executable)
 $scanScript = {
   [Console]::OutputEncoding = [Text.Encoding]::UTF8
   $reg = foreach ($r in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*') {
@@ -978,7 +978,7 @@ function Start-Scan([bool]$addRelevant) {
 function Finish-Scan {
   try { $script:scanAll = @($script:scanPs.EndInvoke($script:scanH)) } catch { $script:scanAll = @() }
   $script:scanPs.Dispose(); $script:scanPs = $null
-  # Apps adicionados à mão ganham o id do winget quando a pasta bate
+  # Apps added by hand get the winget id when the folder matches
   foreach ($a in $script:pcApps) { if ($a.id -and -not $a.ico) { $m = $script:scanAll | Where-Object { $_.id -eq $a.id } | Select-Object -First 1; if ($m.ico) { $a.ico = $m.ico } } }
   foreach ($a in $script:pcApps) { if (-not $a.id -and $a.pasta) { $m = $script:scanAll | Where-Object { $_.pasta -and $_.pasta -eq $a.pasta } | Select-Object -First 1; if ($m) { $a.id = $m.id } } }
   if ($script:scanAdd) {
@@ -1008,7 +1008,7 @@ $bAddPc.Add_Click({
   if ($d.ShowDialog()) { Add-PcFile $d.FileName }
 })
 
-# Filtro da busca
+# Search filter
 function Apply-Find {
   $q = $tbFind.Text.Trim(); $fPh.Visibility = $(if ($q) { 'Collapsed' } else { 'Visible' })
   $hits = 0; $pcHits = 0
@@ -1018,7 +1018,7 @@ function Apply-Find {
     if ($show) { $hits++; if ($k -like 'pc:*' -and $rowOf[$k].Parent -eq $pcList) { $pcHits++ } }
   }
   foreach ($ch in $appPanel.Children) { if ($ch.Height -eq 1) { $ch.Visibility = $(if ($q) { 'Collapsed' } else { 'Visible' }) } }
-  # Filtro Ligados e cabeçalhos de categoria sem nada visível
+  # Enabled filter, and category headers with nothing visible
   if ($script:pcFilter -eq 1) { foreach ($k in @($pcSw.Keys)) { if (-not $pcSw[$k].IsChecked -and $rowOf["pc:$k"].Parent -eq $pcList) { $rowOf["pc:$k"].Visibility = 'Collapsed' } } }
   foreach ($h in $script:pcHdrs.Values) { $h.H.Visibility = $(if (@($h.Names | Where-Object { $rowOf["pc:$_"].Visibility -eq 'Visible' }).Count) { 'Visible' } else { 'Collapsed' }) }
   $buscaRow.Visibility = $(if ($q) { 'Collapsed' } else { 'Visible' })
@@ -1032,7 +1032,7 @@ $wgSv = New-Object Windows.Controls.ScrollViewer; $wgSv.MaxHeight = 330; $wgSv.V
 $wgPanel = New-Object Windows.Controls.StackPanel; $wgSv.Content = $wgPanel; $wgCard.Child = $wgSv
 $wgPop = New-Object Windows.Controls.Primitives.Popup; $wgPop.PlacementTarget = $tbFind; $wgPop.Placement = 'Bottom'; $wgPop.VerticalOffset = 4; $wgPop.StaysOpen = $false; $wgPop.AllowsTransparency = $true; $wgPop.Child = $wgCard
 
-# Busca no catálogo do winget (qualquer app, mesmo que não esteja no seu PC): resultados viram apps do seu PC baixados lá dentro
+# Search the winget catalog (any app, even if it isn't on your PC): results become PC apps downloaded inside
 $wgScript = { param($q)
   [Console]::OutputEncoding = [Text.Encoding]::UTF8
   $lines = @(winget search $q --source winget --accept-source-agreements --disable-interactivity 2>$null)
@@ -1062,7 +1062,7 @@ $wgPoll.Add_Tick({
   if ($script:wgQ -ne $tbFind.Text.Trim()) { return }
   $script:wgRes = @($res | Where-Object { $_ -and $_.id }); Render-WgResults
 })
-# Agrupa as versões do mesmo app (Opera.Opera, Opera.Opera.Beta...) e separa o que não parece ser o app procurado
+# Groups versions of the same app (Opera.Opera, Opera.Opera.Beta...) and sets apart what doesn't look like the app searched for
 function Get-WgGroups($list) {
   $grp = [ordered]@{}
   foreach ($r in $list) { $p = $r.id.Split('.'); $k = $(if ($p.Count -ge 2) { $p[0] + '.' + $p[1] } else { $r.id }); if (-not $grp.Contains($k)) { $grp[$k] = New-Object Collections.ArrayList }; [void]$grp[$k].Add($r) }
@@ -1117,17 +1117,17 @@ function Render-WgResults {
 }
 $tbFind.Add_KeyDown({ param($s, $e) if ($e.Key -eq 'Escape') { if ($wgPop.IsOpen) { $wgPop.IsOpen = $false } else { $tbFind.Text = '' } } })
 
-# Limpeza
+# Cleanup
 $sLim = Add-Section 'Limpeza da Microsoft'
 $sEdge = New-Sw; [void](Add-Row $sLim 'Esconder o Edge' 'Tira da barra e da Área de Trabalho' $sEdge)
 $sBar = New-Sw;  [void](Add-Row $sLim 'Barra de tarefas limpa' 'Sem Pesquisa, Visão de Tarefas, Widgets e Chat' $sBar)
 $sTips = New-Sw; [void](Add-Row $sLim 'Sem dicas e sugestões' 'Sem anúncios no Iniciar e notificações de boas-vindas' $sTips)
 $sDef = New-Sw;  [void](Add-Row $sLim 'Desligar o Defender' 'Mais leve, mas arquivos suspeitos não são barrados lá dentro' $sDef)
 
-# Aviso
-# $undo: scriptblock opcional; mostra "Desfazer" e deixa o aviso mais tempo na tela
+# Toast
+# $undo: optional scriptblock; shows "Undo" and keeps the toast on screen longer
 function Show-Toast($text, $glyph = [char]0xE73E, $color = '#0F7B0F', $undo = $null) {
-  if ($script:miniOn -and -not $undo) { return }  # no modo compacto o próprio estado já informa
+  if ($script:miniOn -and -not $undo) { return }  # in compact mode the status itself already tells
   $c.ToastTxt.Text = $text; $c.ToastIco.Text = $glyph; $c.ToastIco.Foreground = Br $color
   $script:toastUndo = $undo
   $c.ToastAct.Visibility = $(if ($undo) { 'Visible' } else { 'Collapsed' }); $c.Toast.IsHitTestVisible = [bool]$undo
@@ -1140,7 +1140,7 @@ function Show-Toast($text, $glyph = [char]0xE73E, $color = '#0F7B0F', $undo = $n
 }
 $c.ToastAct.Add_Click({ $u = $script:toastUndo; $script:toastUndo = $null; $c.Toast.BeginAnimation($OP, $null); Anim $c.Toast $OP 0 200; $c.Toast.IsHitTestVisible = $false; if ($u) { & $u } })
 
-# Caixa central (Windows 11): título, conteúdo, botão principal e Cancelar
+# Center dialog (Windows 11): title, content, main button and Cancel
 function Show-Dlg($title, $content, $okText, [scriptblock]$onOk, $danger = $false, $noCancel = $false) {
   $c.DlgCancel.Visibility = $(if ($noCancel) { 'Collapsed' } else { 'Visible' })
   $c.DlgTitle.Text = $title; $c.DlgTitle.TextWrapping = 'Wrap'; $c.DlgContent.Content = $content; $c.DlgOk.Content = $okText; $script:dlgOk = $onOk
@@ -1162,7 +1162,7 @@ $c.DlgOk.Add_Click({ if ($script:dlgOk) { & $script:dlgOk } })
 $c.DlgCancel.Add_Click({ Close-Dlg })
 $c.DlgDim.Add_MouseLeftButtonUp({ Close-Dlg })
 
-# Folha de opções que sobe do rodapé. Itens: @{ g = glifo; t = texto; d = descrição; k = atalho; a = { param($v) ... }; v = valor passado para a; off = $true; danger = $true }
+# Options sheet that slides up from the footer. Items: @{ g = glyph; t = text; d = description; k = shortcut; a = { param($v) ... }; v = value passed to a; off = $true; danger = $true }
 function Show-Sheet($title, $items) {
   $c.SheetTitle.Text = $title; $c.SheetItems.Children.Clear()
   $c.SheetItems.Columns = $(if (@($items).Count -gt 3) { 2 } else { 1 })
@@ -1198,7 +1198,7 @@ function Close-Sheet {
 }
 $c.SheetDim.Add_MouseLeftButtonUp({ Close-Sheet })
 
-# Estado
+# State
 function Get-State {
   [ordered]@{
     ram = [int]$sl.Value; net = [bool]$sNet.IsChecked; gpu = [bool]$sGpu.IsChecked; clip = [bool]$sClip.IsChecked
@@ -1249,11 +1249,11 @@ function Fill-Presets {
       if ($n -eq @($builtin.Keys)[-1]) { $cd.Margin = '0' }
       [void]$script:presetCards.Add($cd); [void]$rowBuilt.Children.Add($cd); continue
     }
-    # Suas: mesmo bloco das prontas, mas com contorno e sem fundo
+    # Yours: same tile as the built-in ones, but outlined and without a background
     $cd = New-Tile $g $n (Get-PresetSummary $p) $clk
         $cd.Tag.Rest = '#00000000'; $cd.Tag.RestBorder = $T.Line; $cd.Background = Br '#00000000'; $cd.BorderBrush = Br $T.Line
     $cd.Tag.Text.Margin = '0,0,14,0'
-    # Ícone clicável troca o ícone; "…" no canto aparece só ao passar o mouse (não ocupa espaço)
+    # Clicking the icon changes it; the "…" in the corner only shows on hover (takes no space)
     $gl = $cd.Tag.GlyphEl; $gl.Background = Br '#00000000'; $gl.Cursor = 'Hand'; $gl.ToolTip = 'Trocar ícone'; $gl.Tag = $n
     $gl.Add_MouseLeftButtonUp({ param($x, $e) $e.Handled = $true; Open-Save $x.Tag $true })
     $inner = $cd.Child; $cd.Child = $null; $gr = New-Object Windows.Controls.Grid; [void]$gr.Children.Add($inner)
@@ -1268,7 +1268,7 @@ function Fill-Presets {
     $cd.Tag.Name = $n
     [void]$script:presetCards.Add($cd); [void]$userStrip.Children.Add($cd)
   }
-  # Salvar: bloco "+" do mesmo tamanho, sempre na última casa
+  # Save: a "+" tile of the same size, always in the last cell
   $sc = New-Object Windows.Controls.Border; $sc.MinHeight = 52; $sc.CornerRadius = 8; $sc.Cursor = 'Hand'
   $sc.Background = Br '#00000000'; $sc.BorderThickness = 1; $sc.BorderBrush = Br $T.Line; $sc.ToolTip = 'Salvar a escolha atual como predefinição'
   $sp = New-Object Windows.Controls.StackPanel; $sp.Orientation = 'Horizontal'; $sp.HorizontalAlignment = 'Center'; $sp.VerticalAlignment = 'Center'
@@ -1283,7 +1283,7 @@ function Fill-Presets {
     $hint = New-Object Windows.Controls.TextBlock; $hint.Text = 'Ajuste as opções e salve para criar a sua.'; $hint.Style = $subStyle; $hint.VerticalAlignment = 'Center'; $hint.TextWrapping = 'Wrap'; $hint.Margin = '6,0,0,0'
     [void]$userStrip.Children.Add($hint); [Windows.Controls.Grid]::SetColumnSpan($hint, 2)
   }
-  # Espaço entre as casas: 6 à direita (menos na 3ª coluna) e 6 abaixo (menos na última linha)
+  # Gap between cells: 6 to the right (except the 3rd column) and 6 below (except the last row)
   $kids = @($userStrip.Children); $last = [math]::Floor(($kids.Count - 1) / 3)
   for ($i = 0; $i -lt $kids.Count; $i++) { if ($kids[$i] -is [Windows.Controls.Border]) { $kids[$i].Margin = "0,0,$(if ($i % 3 -lt 2) { 6 } else { 0 }),$(if ([math]::Floor($i / 3) -lt $last) { 6 } else { 0 })" } }
 }
@@ -1306,7 +1306,7 @@ function Update-Label {
   if (-not $pChips) { return }
   $s = Get-State
   Set-Chips $pChips (Get-StateChips $s)
-  # Rodapé: nome + ícones (RAM, internet, pasta, copiar e colar, apps)
+  # Footer: name + icons (RAM, internet, folder, copy and paste, apps)
   $c.FootName.Text = $pName.Text
   $fi = $c.FootIcons; $fi.Children.Clear()
   $n = @($s.apps).Count + @($s.appsPc).Count
@@ -1330,7 +1330,7 @@ function Show-PresetMenu($anchor, $n) {
     @{ g = [char]0xE74D; t = 'Excluir'; d = 'Dá para desfazer logo depois'; k = 'Del'; danger = $true; v = $n; a = { param($v) Remove-Preset $v } }
   )
 }
-# Exclui sem perguntar; o aviso oferece "Desfazer" (volta na mesma posição)
+# Deletes without asking; the toast offers "Undo" (back in the same position)
 function Remove-Preset($n) {
   $u = Get-UserPresets; if (-not $u.Contains($n)) { return }
   $script:undoPreset = @{ n = $n; v = $u[$n]; i = @($u.Keys).IndexOf($n) }
@@ -1367,7 +1367,7 @@ function Update-Ui {
   $pcOnly = @($script:pcApps | Where-Object { -not (Test-Extra $_) } | ForEach-Object { $_.n })
   $on = @($pcOnly | Where-Object { $pcSw[$_].IsChecked }).Count
   if ($pcOnly.Count) { $pcCount.Text = "$($pcOnly.Count) $(if ($pcOnly.Count -eq 1) { 'app' } else { 'apps' })" + $(if ($on) { " · $on $(if ($on -eq 1) { 'ligado' } else { 'ligados' })" } else { '' }) }
-  # Cabeçalho da lista: quantos vão e o tempo estimado de preparo
+  # List header: how many go in and the estimated setup time
   $secs = 30; $nOn = 0; $needWg = $false
   foreach ($a in $catalog) { if ($appSw[$a.n].IsChecked) { $nOn++; $secs += $estSecs[$a.n] } }
   foreach ($a in $script:pcApps) { if ($pcSw[$a.n].IsChecked) { $nOn++; if ($a.id) { $needWg = $true; $secs += 60 } elseif ($a.arquivo) { $secs += 60 } else { $secs += 5 } } }
@@ -1382,7 +1382,7 @@ function Update-Ui {
   $buscaSeg.Root.Opacity = $(if ($buscaSeg.Root.IsEnabled) { 1 } else { 0.4 })
   $wallDesc.Text = switch ($wallSeg.Index) { 0 { 'Usa o papel de parede atual' } 1 { 'O papel de parede padrão do Sandbox' } 2 { if ($script:wallFile) { Split-Path $script:wallFile -Leaf } else { 'Nenhuma imagem escolhida' } } default { '' } }
   $wallDesc.Visibility = 'Visible'
-  # Isolamento
+  # Isolation
   $risk = 0
   if ($net) { $risk += 3 }
   if ($sh) { $risk += $(if ($sRO.IsChecked) { 1 } else { 3 }) }
@@ -1400,7 +1400,7 @@ function Update-Ui {
   if (-not ($shield.RenderTransform -is [Windows.Media.ScaleTransform])) { $shield.RenderTransform = New-Object Windows.Media.ScaleTransform 1, 1; $shield.RenderTransformOrigin = '1,0.5' }
   if ($script:lastLv -and $script:lastLv -ne $lv) { $shield.RenderTransform.BeginAnimation([Windows.Media.ScaleTransform]::ScaleXProperty, $pulse); $shield.RenderTransform.BeginAnimation([Windows.Media.ScaleTransform]::ScaleYProperty, $pulse) }
   $script:lastLv = $lv
-  # Resumo
+  # Summary
   $s = Get-State
   $parts = @("$($s.ram) GB", $(if ($s.net) { 'internet' } else { 'sem internet' }))
   if ($s.share) { $parts += $(if ($s.ro) { 'pasta só leitura' } else { 'pasta compartilhada' }) } else { $parts += 'sem pasta' }
@@ -1417,9 +1417,9 @@ $all = @($sNet, $sGpu, $sClip, $sShare, $sRO, $sIcons, $sEdge, $sBar, $sTips, $s
 foreach ($x in $all) { $x.Add_Click({ Update-Ui }) }
 $sl.Add_ValueChanged({ Update-Ui })
 
-# Salvar inline
+# Inline save
 function Close-Save { Close-Dlg; $saveErr.Visibility = 'Collapsed' }
-# Open-Save $null = salvar a escolha atual; Open-Save "nome" = editar nome e ícone dessa predefinição
+# Open-Save $null = save the current choice; Open-Save "name" = edit that preset's name and icon
 function Open-Save($edit, $iconFocus = $false) {
   $script:editName = $edit; $saveErr.Visibility = 'Collapsed'
   $tbEmo.Text = ''; if (-not $script:emoBuilt) { $script:emoBuilt = $true; $emoHold.Content = New-IcoGrid $emoList $true }
@@ -1455,27 +1455,27 @@ $bPick.Add_Click({
 })
 $bOpen.Add_Click({ New-Item -ItemType Directory -Force $shareDir | Out-Null; Start-Process explorer $shareDir })
 
-# Barra de título
+# Title bar
 $c.BX.Add_Click({ $w.Close() })
 $c.BMin.Add_Click({ $w.WindowState = 'Minimized' })
 
-# Botão principal com brilho
+# Main button with a glow
 $c.BGo.Add_MouseEnter({ if ($c.BGo.IsEnabled) { Anim $c.GlowBd $OP 0.55 220 } })
 $c.BGo.Add_MouseLeave({ Anim $c.GlowBd $OP 0 300 })
 
-# Rolagem suave e barra que some
-# Rolagem com inércia e aceleração: cada giro dá um empurrão; giros seguidos aceleram; o atrito freia aos poucos
+# Smooth scrolling and a scrollbar that fades
+# Scrolling with inertia and acceleration: each wheel turn gives a push; quick turns speed up; friction slows it down gradually
 $script:vel = 0.0; $script:animScroll = $false; $script:lastWheel = [DateTime]::MinValue; $script:accel = 1.0
 $scrollClock = [Diagnostics.Stopwatch]::StartNew(); $script:lastFrame = 0.0
 $c.SV.Add_PreviewMouseWheel({ param($s, $e)
   $now = [DateTime]::Now; $gap = ($now - $script:lastWheel).TotalMilliseconds; $script:lastWheel = $now
-  # mesma direção e giro rápido: acelera até 2,5x; pausa ou troca de direção: volta ao normal
+  # same direction and a quick turn: speeds up to 2.5x; a pause or change of direction: back to normal
   if ($gap -lt 160 -and [math]::Sign($script:vel) -eq [math]::Sign(-$e.Delta)) { $script:accel = [math]::Min(2.5, $script:accel * 1.25) } else { $script:accel = 1.0; if ([math]::Sign($script:vel) -ne [math]::Sign(-$e.Delta)) { $script:vel = 0 } }
   $script:vel += -$e.Delta * 7.5 * $script:accel
   if (-not $script:animScroll) { $script:lastFrame = $scrollClock.Elapsed.TotalSeconds; $script:animScroll = $true; [Windows.Media.CompositionTarget]::add_Rendering($scrollTick) }
   $e.Handled = $true
 })
-# O quadro a quadro só fica ligado enquanto rola (ligado o tempo todo, o PowerShell roda 60 vezes por segundo à toa)
+# The per-frame handler is only on while scrolling (always on, PowerShell would run 60 times a second for nothing)
 $scrollTick = [EventHandler]{
   if (-not $script:animScroll) { return }
   $t = $scrollClock.Elapsed.TotalSeconds; $dt = [math]::Min(0.05, $t - $script:lastFrame); $script:lastFrame = $t
@@ -1494,7 +1494,7 @@ $hideBar.Add_Tick({
 function Show-Bar { if ($script:bar) { Anim $script:bar $OP 1 150; $hideBar.Stop(); $hideBar.Start() } }
 $c.SV.Add_ScrollChanged({ param($s, $e) if ($e.VerticalChange -ne 0) { Show-Bar } })
 
-# Sandbox aberto?
+# Is the Sandbox open?
 function Test-Open { [bool](Get-Process WindowsSandboxRemoteSession, WindowsSandboxClient -ErrorAction SilentlyContinue) }
 function Close-SandboxAsk {
   $tx = New-Object Windows.Controls.TextBlock; $tx.Text = 'Tudo o que estiver dentro dele será perdido: arquivos, apps instalados e abas abertas.'; $tx.TextWrapping = 'Wrap'; $tx.Foreground = Br $T.Sub; $tx.FontSize = 13
@@ -1504,7 +1504,7 @@ function Close-SandboxAsk {
     Show-Toast 'Sandbox fechado' ([char]0xE711) $T.Sub
   } $true
 }
-# Botão Abrir/Fechar: troca de cor e texto com transição quando o Sandbox abre ou fecha
+# Open/Close button: changes color and text with a transition when the Sandbox opens or closes
 $goBrush = Br $T.Acc; $c.BGo.Background = $goBrush; $c.BGo.BorderBrush = $goBrush; $c.GlowBd.Background = $goBrush; $c.BMore.Background = $goBrush; $c.BMore.BorderBrush = $goBrush
 function Set-GoState([bool]$open) {
   if ($script:goOpen -eq $open) { return }; $script:goOpen = $open
@@ -1517,13 +1517,13 @@ function Set-GoState([bool]$open) {
 function Set-Prog($pct) { $tw = $c.ProgTrack.ActualWidth; if ($tw -gt 0) { Anim $c.ProgFill ([Windows.FrameworkElement]::WidthProperty) ($tw * $pct / 100) 500 } }
 $timer = New-Object Windows.Threading.DispatcherTimer; $timer.Interval = [TimeSpan]::FromSeconds(1.2)
 
-# Modo compacto: a janela encolhe e mostra só modo, andamento e Fechar
+# Compact mode: the window shrinks and shows only the mode, progress and Close
 $winProps = @([Windows.Window]::WidthProperty, [Windows.Window]::HeightProperty, [Windows.Window]::LeftProperty, [Windows.Window]::TopProperty)
 function Resize-Win($wd, $ht) {
   $cx = $w.Left + $w.ActualWidth / 2; $cy = $w.Top + $w.ActualHeight / 2
   $script:rszTo = @($wd, $ht, ($cx - $wd / 2), ($cy - $ht / 2))
   for ($k = 0; $k -lt 4; $k++) { $a = New-Object Windows.Media.Animation.DoubleAnimation; $a.To = $script:rszTo[$k]; $a.Duration = [TimeSpan]::FromMilliseconds(320); $a.EasingFunction = $ez; $w.BeginAnimation($winProps[$k], $a) }
-  # Depois da animação, solta as propriedades para a janela poder ser redimensionada à mão
+  # After the animation, release the properties so the window can be resized by hand
   $script:rszT = New-Object Windows.Threading.DispatcherTimer; $script:rszT.Interval = [TimeSpan]::FromMilliseconds(360)
   $script:rszT.Add_Tick({ $script:rszT.Stop(); for ($k = 0; $k -lt 4; $k++) { $w.BeginAnimation($winProps[$k], $null); $w.SetValue($winProps[$k], [double]$script:rszTo[$k]) } }); $script:rszT.Start()
 }
@@ -1549,7 +1549,7 @@ function Exit-Mini {
     Anim $c.SV $OP 1 300 0 150; Anim $c.Foot $OP 1 300 0 150
   }); $script:miniT.Start()
 }
-# Altura da janela compacta = altura do conteúdo (sem espaço sobrando)
+# Compact window height = content height (no leftover space)
 function Fit-Mini {
   $c.Mini.InvalidateMeasure(); $c.Mini.UpdateLayout(); $c.Mini.Measure([Windows.Size]::new(380, [double]::PositiveInfinity))
   Resize-Win 380 ([math]::Ceiling($c.Mini.DesiredSize.Height + 40 + 6))
@@ -1565,7 +1565,7 @@ $c.MiniClose.Add_Click({ if (Test-Open) { Close-SandboxAsk } else { Exit-Mini } 
 $timer.Add_Tick({
   $open = Test-Open
   Set-GoState $open
-  # Sandbox aberto por fora (ou ao reabrir o launcher): entra no modo compacto
+  # Sandbox opened elsewhere (or on reopening the launcher): switch to compact mode
   if ($open -and -not $script:miniOn) { Enter-Mini $(if ($script:launchName) { $script:launchName } else { 'Sandbox aberto' }) $(if ($script:launchGlyph) { $script:launchGlyph } else { [char]0xE7F4 }) $false }
   if ($open -and -not $script:openedAt) { $script:openedAt = Get-Date }
   if ($script:miniOn) {
@@ -1581,7 +1581,7 @@ $timer.Add_Tick({
     } elseif ($open) {
       Set-MiniState "Pronto · aberto $(Get-Elapsed)" '#0F7B0F'; if ($c.MiniTrack.Visibility -ne 'Collapsed') { $c.MiniTrack.Visibility = 'Collapsed'; $c.MiniStep.Visibility = 'Collapsed'; Fit-Mini }
     }
-    # Fechou (ou nunca chegou a abrir depois de 25 s): volta à janela completa
+    # Closed (or never opened after 25 s): back to the full window
     if (-not $open -and (-not $script:launched -or ((Get-Date) - $script:launched).TotalSeconds -gt 25)) { $script:openedAt = $null; $script:launched = $null; $script:watching = $false; Exit-Mini }
   }
   if ($script:watching) {
@@ -1595,22 +1595,22 @@ $timer.Add_Tick({
   }
 })
 
-# Monta o .wsb. $prepare = $false abre o Sandbox puro (sem apps nem ajustes)
+# Builds the .wsb. $prepare = $false opens a plain Sandbox (no apps or tweaks)
 function Build-Wsb($s, [bool]$prepare, $run, $stDir) {
   $on = { param($b) if ($b) { 'Enable' } else { 'Disable' } }
   Remove-Item $run, $stDir -Recurse -Force -ErrorAction SilentlyContinue
   New-Item -ItemType Directory -Force $run, $stDir | Out-Null
-  Copy-Item "$cfgDir\preparar.ps1" $run
+  Copy-Item "$cfgDir\prepare.ps1" $run
   $wantWall = $false; $maps = ''
   if ($s.wall -eq 0) { Copy-Item "$env:APPDATA\Microsoft\Windows\Themes\TranscodedWallpaper" "$run\wallpaper.jpg" -ErrorAction SilentlyContinue; $wantWall = $true }
   elseif ($s.wall -eq 2 -and $s.wallFile -and (Test-Path $s.wallFile)) { Copy-Item $s.wallFile "$run\wallpaper.jpg"; $wantWall = $true }
   $pcSel = @($script:pcApps | Where-Object { @($s.appsPc) -contains $_.n })
   $pcOpts = @(); $k = 0
-  # Sem internet: nada é baixado (apps da lista e os só do winget ficam de fora; os do PC usam a pasta)
+  # No internet: nothing is downloaded (list apps and winget-only apps are left out; PC apps use the folder)
   if (-not $s.net) { $pcSel = @($pcSel | Where-Object { -not (Test-Extra $_) }) }
   foreach ($a in $pcSel) {
     $k++; $o = @{ n = $a.n; id = $(if ($s.net) { $a.id }) }
-    # Pastas dentro do AppData não podem ser compartilhadas: o app vem pelo winget; um instalador é copiado para a pasta de configuração
+    # Folders inside AppData can't be shared: the app comes from winget; an installer is copied to the settings folder
     if ($a.pasta -and (Test-Path $a.pasta) -and (Test-AppData $a.pasta)) { }
     elseif ($a.arquivo -and (Test-Path $a.arquivo) -and (Test-AppData $a.arquivo)) { New-Item -ItemType Directory -Force "$run\pc$k" | Out-Null; Copy-Item $a.arquivo "$run\pc$k\" -Force; $o.arquivo = "C:\Config\pc$k\$(Split-Path $a.arquivo -Leaf)" }
     elseif ($a.pasta -and (Test-Path $a.pasta)) { $o.pasta = "C:\PcApps\$k"; $o.exe = $a.exe; $maps += "<MappedFolder><HostFolder>$([Security.SecurityElement]::Escape($a.pasta))</HostFolder><SandboxFolder>C:\PcApps\$k</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>" }
@@ -1626,7 +1626,7 @@ function Build-Wsb($s, [bool]$prepare, $run, $stDir) {
     New-Item -ItemType Directory -Force $shareDir | Out-Null
     $maps += "<MappedFolder><HostFolder>$shareDir</HostFolder><SandboxFolder>C:\Users\WDAGUtilityAccount\Desktop\Compartilhado</SandboxFolder><ReadOnly>$($s.ro.ToString().ToLower())</ReadOnly></MappedFolder>"
   }
-  $logon = $(if ($prepare) { '  <LogonCommand><Command>powershell.exe -ExecutionPolicy Bypass -WindowStyle Hidden -File C:\Config\preparar.ps1</Command></LogonCommand>' } else { '' })
+  $logon = $(if ($prepare) { '  <LogonCommand><Command>powershell.exe -ExecutionPolicy Bypass -WindowStyle Hidden -File C:\Config\prepare.ps1</Command></LogonCommand>' } else { '' })
   $wsb = @"
 <Configuration>
   <VGpu>$(& $on $s.gpu)</VGpu>
@@ -1642,7 +1642,7 @@ $logon
 "@
   $wsb
 }
-# Antes de abrir, explica em linguagem simples quando o Sandbox não pode abrir: Windows Home, recurso desligado ou virtualização desligada
+# Before opening, explains in plain words when the Sandbox can't open: Windows Home, feature off or virtualization off
 function Get-SandboxProblem($exe = "$env:WINDIR\System32\WindowsSandbox.exe", $ed = $null, $hv = $null) {
   if (Test-Path $exe) {
     if ($null -eq $hv) { $hv = [bool](Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue).HypervisorPresent }
@@ -1683,12 +1683,12 @@ function Start-Sandbox([bool]$prepare = $true) {
   $pn = Get-PresetName
   $script:launchName = $(if ($pn) { $pn } else { 'Personalizado' })
   $script:launchGlyph = $(if ($pn) { $script:presetCards[$script:presetSel].Tag.Glyph.Text } else { [char]0xE70F })
-  # O progresso aparece só no modo compacto (a barra antiga do rodapé ficava presa depois de fechar)
+  # Progress shows only in compact mode (the old footer bar got stuck after closing)
   Enter-Mini $script:launchName $script:launchGlyph $prepare
 }
 $c.BGo.Add_Click({ if (Test-Open) { Close-SandboxAsk } else { Start-Sandbox $true } })
 
-# Menu do botão Abrir
+# Open button menu
 function Get-PresetName { if ($script:presetSel -ge 0) { $script:presetNames[$script:presetSel] } else { $null } }
 $c.BMore.Add_Click({
   $pn = Get-PresetName; $open = Test-Open; $hasLog = Test-Path (Join-Path $statusD 'preparacao.log')
@@ -1723,7 +1723,7 @@ function Invoke-More($what) {
   }
 }
 
-# Vidro (Mica Alt)
+# Glass (Mica Alt)
 $w.Add_SourceInitialized({
   try {
     $h = (New-Object Windows.Interop.WindowInteropHelper $w).Handle
@@ -1732,7 +1732,7 @@ $w.Add_SourceInitialized({
   } catch { $w.Background = Br $(if ($dark) { '#202020' } else { '#F3F3F3' }) }
 })
 
-# Entrada
+# Startup
 $w.Add_Loaded({
   $script:bar = $c.SV.Template.FindName('PART_VerticalScrollBar', $c.SV)
   if ($script:bar) { $script:bar.Add_MouseEnter({ Show-Bar }) }
@@ -1752,7 +1752,7 @@ $w.Add_Loaded({
   $timer.Start()
 })
 
-# Explicação do medidor: barra do quanto cada opção tira, níveis prontos, dica do que mudar e uma grade com as opções (clique liga/desliga; ⓘ explica)
+# Meter explanation: bar of how much each option takes away, ready-made levels, a tip on what to change and a grid with the options (click toggles; ⓘ explains)
 function Get-IsoItems {
   $ro = [bool]$sRO.IsChecked
   @(
@@ -1774,7 +1774,7 @@ function Get-IsoColor($x) {
   $col = $(if (-not $x.on) { '#0F7B0F' } elseif ($x.w -ge 3) { '#C42B1C' } else { '#9D5D00' })
   if ($dark) { $col = @{ '#0F7B0F' = '#6CCB5F'; '#9D5D00' = '#FCE100'; '#C42B1C' = '#FF99A4' }[$col] }; $col
 }
-# Níveis prontos: [internet, pasta, só leitura, copiar, vídeo, Defender desligado]
+# Ready-made levels: [internet, folder, read-only, copy, video, Defender off]
 $isoLevels = [ordered]@{ 'Máximo' = @($false, $false, $true, $false, $false, $false); 'Equilibrado' = @($true, $true, $true, $false, $false, $false); 'Prático' = @($true, $true, $false, $true, $true, $false) }
 function Set-IsoLevel($k) {
   $v = $isoLevels[$k]; $sNet.IsChecked = $v[0]; $sShare.IsChecked = $v[1]; $sRO.IsChecked = $v[2]; $sClip.IsChecked = $v[3]; $sGpu.IsChecked = $v[4]
@@ -1787,7 +1787,7 @@ function Show-IsoInfo {
   $risk = 0; foreach ($x in $items) { if ($x.on) { $risk += $x.w } }; $risk = [math]::Min($max, $risk)
   $pct = [int][math]::Round(100 - $risk / $max * 100)
   $sp = New-Object Windows.Controls.StackPanel
-  # 86: número grande + barra cheia na cor do nível; o que falta para 100% aparece como fatias das opções ligadas
+  # Big number + full bar in the level color; what's missing to 100% shows as slices of the enabled options
   $lvCol = $(if ($risk -le 1) { '#0F7B0F' } elseif ($risk -le 4) { '#9D5D00' } else { '#C42B1C' }); if ($dark) { $lvCol = @{ '#0F7B0F' = '#6CCB5F'; '#9D5D00' = '#FCE100'; '#C42B1C' = '#FF99A4' }[$lvCol] }
   $hd = New-Object Windows.Controls.StackPanel; $hd.Orientation = 'Horizontal'; $hd.Margin = '0,0,0,8'
   $pt = New-Txt "$pct%" 30 $lvCol $false; $pt.FontWeight = 'SemiBold'; [void]$hd.Children.Add($pt)
@@ -1808,7 +1808,7 @@ function Show-IsoInfo {
   }
   if (-not $leg.Children.Count) { [void]$leg.Children.Add((New-Txt 'Nenhuma passagem aberta entre o Sandbox e o seu PC.' 12 $T.Sub)) }
   [void]$sp.Children.Add($leg)
-  # 87: níveis prontos
+  # Ready-made levels
   $lv = New-Object Windows.Controls.DockPanel; $lv.Margin = '0,0,0,14'
   $ll = New-Txt 'Nível pronto:' 12 $null $false; $ll.VerticalAlignment = 'Center'; $ll.Margin = '0,0,10,0'; [Windows.Controls.DockPanel]::SetDock($ll, 'Left'); [void]$lv.Children.Add($ll)
   $cur = Get-IsoLevel
@@ -1823,7 +1823,7 @@ function Show-IsoInfo {
     [void]$lvp.Children.Add($b)
   }
   [void]$lv.Children.Add($lvp); [void]$sp.Children.Add($lv)
-  # 89: dica do que mais pesa agora
+  # Tip on what weighs most right now
   $top = @($items | Where-Object { $_.on } | Sort-Object { -$_.w } | Select-Object -First 2)
   if ($top.Count) {
     $wc = Col $(if ($dark) { '#FCE100' } else { '#9D5D00' })
@@ -1836,7 +1836,7 @@ function Show-IsoInfo {
     $tt = New-Object Windows.Controls.TextBlock; $tt.TextWrapping = 'Wrap'; $tt.FontSize = 12; $tt.Text = (Tr 'Para testar um arquivo suspeito, desligue:') + ' ' + $names + '.'
     [void]$td.Children.Add($tt); $tip.Child = $td; [void]$sp.Children.Add($tip)
   }
-  # 85 + 88: lista num cartão, no estilo das outras opções: ícone, nome, estado, ⓘ e chave
+  # List in a card, in the style of the other options: icon, name, state, ⓘ and toggle
   $glyphs = @{ 'Internet' = [char]0xE774; 'Pasta compartilhada' = [char]0xE8B7; 'Copiar e colar' = [char]0xE77F; 'Placa de vídeo' = [char]0xE7F4; 'Antivírus (Defender)' = [char]0xE83D }
   $card = New-Object Windows.Controls.Border; $card.CornerRadius = 8; $card.Background = Br $T.Card; $card.BorderThickness = 1; $card.BorderBrush = Br $T.Line
   $list = New-Object Windows.Controls.StackPanel; $card.Child = $list
@@ -1867,7 +1867,7 @@ function Show-IsoInfo {
     [void]$list.Children.Add($row)
   }
   [void]$sp.Children.Add($card)
-  # Defender: não é passagem; protege só o lado de dentro e só pesa junto com passagens abertas
+  # Defender: not an opening; it only protects the inside and only counts together with open passages
   $open = @($items | Where-Object { $_.on }).Count; $defOff = [bool]$sDef.IsChecked
   $dc = Col $(if ($defOff -and $open) { if ($dark) { '#FCE100' } else { '#9D5D00' } } elseif ($dark) { '#6CCB5F' } else { '#0F7B0F' })
   $dTit = New-Txt 'Proteção dentro do Sandbox' 12 $T.Sub $false; $dTit.Margin = '2,14,0,6'
@@ -1888,7 +1888,7 @@ function Show-IsoInfo {
   else { Show-Dlg $shTxt.Text $sp 'Entendi' { Close-Dlg } $false $true }
 }
 
-# Menu de idiomas e tradução contínua (textos criados depois, como avisos e menus, também passam)
+# Language menu and continuous translation (text created later, like toasts and menus, is translated too)
 function Show-LangMenu {
   $act = { param($v) Set-Lang $v }
   $k0 = [Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName; if (-not $langs.Contains($k0)) { $k0 = 'en' }
@@ -1901,7 +1901,7 @@ function Show-LangMenu {
   }
   Show-Sheet 'Idioma' $items
 }
-# Bandeiras embutidas (flagcdn.com, 40 px): aparecem na hora e também sem internet
+# Embedded flags (flagcdn.com, 40 px): they show instantly and also offline
 $flagPng = @{
   br = 'iVBORw0KGgoAAAANSUhEUgAAACgAAAAcCAMAAAAkyw3kAAAAkFBMVEUAlED/ywAwJoEOlzwemjdQSI83oDHjxQZKpC2fthhGN3NAM3VZU5fywAjEmyQ/NYf5yQFoU101K4OVd0OvuRRzdKTSwQuOshx8ryFjqifCvQ+p0MFGP4y8w8q+0tKXrLjwyATrxwXltRC+lyhkXp+JdW12XlWkgji0uM+rqnXr8vDS593K4tmZflSJj7ROQ3x/jyqZAAAA70lEQVQ4y82T2RKCMAxFTaEKBSwUcQEUF9y3//87IwVxpEp9cbyPmTNZbpJO56/U7WphxghgZLRzVg9QPasFM20oZX9MOpmDFwaOE4QeLCbv08UAfUYKsT5AbKq5sY8ceQhJf6zyZIiNeawGmYeB4atThhxiPzsektku4i6SW8VQ0hOAtStE6kZZMkVyI2NPTpmDypOqMo2SLGVVdGA2QAchLtnLKWqAdemAins+eifzaaN0PUzICTYniurpWb2hwp6lQzjFjJzQnC5V9lSGr8ppXC5Wbwx/WeH1wwr1j+KLM9M/XPkKvs4r6D/Xz3QDO1IMs+uu/zEAAAAASUVORK5CYII='
   us = 'iVBORw0KGgoAAAANSUhEUgAAACgAAAAVBAMAAADGNLEtAAAALVBMVEX////GU3LZjKGzGUINM2PsxtAYPWotT3hed5enma46WoBPa46zGkMkR3Jrgp+6ntXWAAAAiklEQVQY02Nwc0lJcQMSxghgw+CRVdaWkVXWooQEGFxaPLxKWjxcGJCBn1fJExAWRAJglUuAKlEEPdyXgA1A0e62LTu9bFt2CopF3iCh9LItKE5yX5tVe31tVgmq9pL0NLcy95RQJMAAdiUQo2ifCQUoKrECY0xgw6CEBWDXLogFYBfECrBahM1JAItMTcEiMDpsAAAAAElFTkSuQmCC'
@@ -1917,23 +1917,23 @@ function Set-Lang($code) {
   $script:lang = $code; try { [IO.File]::WriteAllText($langF, $code) } catch {}
   Load-Lang; $blTxt.Text = (Get-LangCode).ToUpper(); Update-LangBtn; $script:trOn = $true; Tr-Now; $script:trOn = [bool]$script:tr.Count
 }
-# Depois de cada função que cria texto, traduz só a parte da janela que ela mexe (a janela inteira leva ~60 ms e travava)
+# After each function that creates text, translate only the part of the window it touches (the whole window takes ~60 ms and stuttered)
 $trArea = [ordered]@{ 'Show-Sheet' = '$c.Sheet'; 'Show-Dlg' = '$c.Dlg'; 'Show-Toast' = '$c.Toast'; 'Fill-Presets' = '$sP.Sec'; 'Render-PcApps' = '$sAp.Sec'; 'Update-Ui' = '$c.Body'; 'Set-GoState' = '$c.Foot'; 'Set-MiniState' = '$c.Mini'; 'Enter-Mini' = '$c.Mini' }
 foreach ($fn in @($trArea.Keys)) {
   Set-Variable "trOrig_$($fn.Replace('-', ''))" (Get-Item "function:$fn").ScriptBlock -Scope Script
   Set-Item "function:script:$fn" ([scriptblock]::Create("`$r = & `$script:trOrig_$($fn.Replace('-', '')) @args; if (`$script:trOn) { Tr-Tree $($trArea[$fn]); if ('$fn' -eq 'Update-Ui') { Tr-Tree `$c.Foot } }; `$r"))
 }
-# Passada de reserva (textos trocados fora das funções acima); rara e nunca durante a rolagem, para não travar
+# Fallback pass (text changed outside the functions above); rare and never while scrolling, to avoid stutter
 $trTimer = New-Object Windows.Threading.DispatcherTimer; $trTimer.Interval = [TimeSpan]::FromSeconds(6); $trTimer.Add_Tick({ if ($script:trOn -and -not $script:animScroll -and -not $w.IsMouseOver) { Tr-Now } }); $trTimer.Start()
 
-# Início: última escolha
+# Start: last choice
 Fill-Presets
 Render-PcApps; Set-PcOpen $false
 $last = Read-Json $lastF
 $script:applying = $true
 if ($last) { Set-State $last; $script:applying = $false; Set-PresetLabel -1 }
 else { Set-State $builtin['Completo']; $script:applying = $false; Select-Preset 0; Set-PresetLabel 0 }
-# Teclado: Esc fecha folha e caixa; F2 renomeia e Delete exclui a predefinição sua selecionada
+# Keyboard: Esc closes the sheet and dialog; F2 renames and Delete removes your selected preset
 $w.Add_PreviewKeyDown({ param($x, $e)
   if ($script:dlgOpen) { if ($e.Key -eq 'Escape') { Close-Dlg; $e.Handled = $true }; return }
   if ($script:sheetOpen) { if ($e.Key -eq 'Escape') { Close-Sheet; $e.Handled = $true }; return }

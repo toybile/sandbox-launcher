@@ -11,14 +11,14 @@ function St($pct, $txt, [switch]$quiet) {
   "$pct|$txt" | Set-Content 'C:\Status\status.txt' -ErrorAction SilentlyContinue
   if (-not $quiet) { "[$pct%] $txt" }
 }
-# Baixa com o curl do Windows (bem mais rápido que o Invoke-WebRequest), mostrando quantos MB já vieram.
-# Servidores lentos acontecem: o limite é de 20 minutos e, se falhar, o app é pulado e a preparação continua.
+# Downloads with the Windows curl (much faster than Invoke-WebRequest), showing how many MB have arrived.
+# Slow servers happen: the limit is 20 minutes and, on failure, the app is skipped and setup goes on.
 function Get-File($url, $name) {
   $p = "$env:TEMP\$name"; Remove-Item $p -ErrorAction SilentlyContinue
   $total = 0
   try { $h = & curl.exe -sIL --connect-timeout 20 --max-time 30 -A 'Mozilla/5.0' $url 2>$null; $cl = @($h | Select-String '^content-length:\s*(\d+)' | ForEach-Object { [long]$_.Matches[0].Groups[1].Value }); if ($cl.Count) { $total = $cl[-1] } } catch {}
   $proc = Start-Process curl.exe -ArgumentList @('-L', '--fail', '-s', '-S', '--retry', '3', '--connect-timeout', '20', '--max-time', '1200', '-A', 'Mozilla/5.0', '-o', "`"$p`"", "`"$url`"") -NoNewWindow -PassThru
-  $null = $proc.Handle   # sem isso o ExitCode volta vazio (peculiaridade do Start-Process -PassThru)
+  $null = $proc.Handle   # without this ExitCode comes back empty (a Start-Process -PassThru quirk)
   $base = $script:stTxt
   while (-not $proc.WaitForExit(2000)) {
     $mb = [math]::Round(((Get-Item $p -ErrorAction SilentlyContinue).Length) / 1MB)
@@ -185,7 +185,7 @@ foreach ($a in $apps) {
   } catch { "$a falhou: $_" }
 }
 
-# Apps do PC: winget primeiro; se falhar, a pasta do PC (só leitura) ou o instalador escolhido
+# PC apps: winget first; if that fails, the PC folder (read-only) or the chosen installer
 function Get-Winget {
   $wg = "$env:LOCALAPPDATA\Microsoft\WindowsApps\winget.exe"
   if (Test-Path $wg) { return $wg }
