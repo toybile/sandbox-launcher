@@ -1,81 +1,83 @@
 # Sandbox Launcher
 
-Abre o **Windows Sandbox** já do jeito que você quer: memória, internet, pasta compartilhada, wallpaper, apps instalados e configurados, tudo escolhido numa janela no estilo do Windows 11.
+Opens **Windows Sandbox** set up the way you want it: memory, internet, shared folder, wallpaper, and apps already installed and configured, all picked in a Windows 11–style window.
 
-O Windows Sandbox é um Windows descartável que roda dentro do seu PC. Tudo o que acontece lá dentro some quando você fecha a janela. É ótimo para testar programas e arquivos suspeitos ou navegar sem deixar rastro.
+Windows Sandbox is a disposable Windows that runs inside your PC. Everything that happens in it is gone when you close the window. It's great for trying out programs and suspicious files, or for browsing without leaving a trace.
 
 <p align="center">
-  <img src="docs/janela.png" alt="Janela principal do Sandbox Launcher" width="420">
-  <img src="docs/isolamento.png" alt="Caixa que mostra o quanto o Sandbox fica isolado do PC" width="420">
+  <img src="docs/window.png" alt="Sandbox Launcher main window" width="420">
+  <img src="docs/isolation.png" alt="Box showing how isolated the Sandbox is from the PC" width="420">
 </p>
 
-## Antes de baixar: o seu PC tem o Sandbox?
+## Before downloading: does your PC have Sandbox?
 
-O Windows Sandbox só existe no **Windows 11 Pro, Enterprise ou Education**. Para ver qual é o seu, abra **Configurações › Sistema › Sobre** e olhe a linha **Edição**.
+Windows Sandbox only exists on **Windows 11 Pro, Enterprise or Education**. To check yours, open **Settings › System › About** and look at the **Edition** line.
 
-- Se aparecer **Home**, o Sandbox não existe no seu Windows e este programa não vai funcionar. Se você instalar mesmo assim, o instalador avisa e não instala nada.
-- Se aparecer **Pro**, **Enterprise** ou **Education**, pode seguir.
+- If it says **Home**, Sandbox doesn't exist on your Windows and this program won't work. If you install it anyway, the installer tells you and installs nothing.
+- If it says **Pro**, **Enterprise** or **Education**, go ahead.
 
-Também é preciso que a **virtualização** esteja ligada. Na maioria dos PCs ela já vem ligada. Para conferir, abra o Gerenciador de Tarefas (Ctrl + Shift + Esc), vá em **Desempenho › CPU** e veja se "Virtualização" está como **Habilitado**. Se não estiver, o programa explica o que fazer.
+**Virtualization** must also be on. On most PCs it already is. To check, open Task Manager (Ctrl + Shift + Esc), go to **Performance › CPU** and see if "Virtualization" says **Enabled**. If it doesn't, the program explains what to do.
 
-## Instalar em 3 passos
+## Install in 3 steps
 
-1. Clique no botão verde **Code** desta página e depois em **Download ZIP**.
-2. Clique com o botão direito no ZIP baixado, escolha **Extrair tudo** e abra a pasta extraída.
-3. Dê dois cliques em **`Instalar.cmd`**.
+1. Download **`SandboxLauncher.zip`** from the [latest release](https://github.com/toybile/sandbox-launcher/releases/latest).
+2. Right-click the ZIP, choose **Extract All** and open the extracted folder.
+3. Double-click **`Install.cmd`**.
 
-O instalador abre verificando o seu PC: Windows 11, edição, virtualização e se o Windows Sandbox está ligado. Se o PC não tiver como rodar o Sandbox, ele avisa e não instala nada. Se o Sandbox só estiver desligado, ele oferece ligar: o Windows pede permissão de administrador e, no fim, é preciso reiniciar o PC. Depois disso, procure **Sandbox Launcher** no menu Iniciar.
+The installer opens by checking your PC: Windows 11, edition, virtualization and whether Windows Sandbox is turned on. If the PC can't run Sandbox, it tells you and installs nothing. If Sandbox is only turned off, it offers to turn it on: Windows asks for administrator permission and you need to restart the PC at the end. After that, look for **Sandbox Launcher** in the Start menu.
 
-<p align="center"><img src="docs/instalador.png" alt="Instalador verificando o PC" width="380"></p>
+<p align="center"><img src="docs/installer.png" alt="Installer checking the PC" width="380"></p>
 
-### "O Windows protegeu o computador"
+### "Windows protected your PC"
 
-Na primeira vez, o Windows pode mostrar uma tela azul com esse aviso. Ela aparece para qualquer programa novo que ainda não tem assinatura digital paga, não porque algo errado foi encontrado. Para continuar, clique em **Mais informações** e depois em **Executar assim mesmo**.
+The first time, Windows may show a blue screen with this warning. It appears for any new program that doesn't have a paid digital signature yet, not because anything wrong was found. To continue, click **More info** and then **Run anyway**.
 
-Se preferir evitar o aviso, antes de extrair clique com o botão direito no ZIP, escolha **Propriedades**, marque **Desbloquear** e clique em **OK**.
+To avoid the warning, before extracting, right-click the ZIP, choose **Properties**, check **Unblock** and click **OK**.
 
-## É seguro?
+## Is it safe?
 
-- **O código é aberto.** Tudo o que o programa faz está nos arquivos desta página, em texto legível (PowerShell). Não há nada compilado ou escondido.
-- **Não pede administrador para funcionar.** Só pede uma vez, se você escolher ligar o Windows Sandbox, e isso é feito pelo próprio Windows.
-- **Instala só na sua pasta de usuário** (`%LOCALAPPDATA%\Programs\Sandbox Launcher`), sem mexer no sistema.
-- **Não coleta nem envia dados seus.** Ele só acessa a internet para mostrar os ícones dos apps e, dentro do Sandbox, para baixar os apps que você escolheu, sempre dos sites oficiais ou pelo winget da Microsoft.
-- **O que roda no Sandbox fica no Sandbox.** A caixa de isolamento mostra, em porcentagem e em palavras simples, o que cada opção abre entre o Sandbox e o seu PC. Para testar um arquivo suspeito, use o nível **Máximo**.
-- **Sai por inteiro.** Para desinstalar, vá em **Configurações › Aplicativos › Aplicativos instalados** e procure **Sandbox Launcher**.
+- **The code is open.** Everything the program does is in the files on this page, as readable text (PowerShell). Nothing is compiled or hidden.
+- **It doesn't need administrator rights to work.** It only asks once, if you choose to turn Windows Sandbox on, and Windows itself does that.
+- **It installs only in your user folder** (`%LOCALAPPDATA%\Programs\Sandbox Launcher`), without touching the system.
+- **It doesn't collect or send any of your data.** It only goes online to show app icons and, inside the Sandbox, to download the apps you picked, always from the official sites or through Microsoft's winget.
+- **What runs in the Sandbox stays in the Sandbox.** The isolation box shows, as a percentage and in plain words, what each option opens between the Sandbox and your PC. To test a suspicious file, use the **Maximum** level.
+- **It uninstalls completely.** Go to **Settings › Apps › Installed apps** and look for **Sandbox Launcher**.
 
-## O que ele faz
+## What it does
 
-- **Predefinições** prontas (Completo, Navegar, Isolado), e você salva as suas.
-- **Medidor de isolamento** (clique para ver o que cada opção abre), que mostra o quanto o Sandbox fica separado do seu PC com as opções escolhidas.
-- **Memória RAM, internet, placa de vídeo e copiar e colar**, ligados ou desligados.
-- **Pasta compartilhada** com o PC, gravável ou só de leitura.
-- **Wallpaper**: o mesmo do seu PC, o padrão ou uma imagem sua.
-- **Apps instalados automaticamente**, na versão mais recente: Firefox, Chrome e WinRAR, e qualquer outro do winget pela busca (Brave, VLC, Python...). Você escolhe quais ficam fixados na barra de tarefas.
-- **Apps do seu PC**: adicione qualquer programa ou instalador, ou peça para o launcher procurar os mais relevantes instalados. Lá dentro, ele tenta baixar o app de novo pelo winget; se não der, usa a pasta do programa no seu PC (só leitura) ou roda o instalador.
-- **Busca** na lista de apps.
-- **Idiomas**: português, inglês, espanhol, francês, alemão e italiano (ou o do sistema). O instalador também fala no idioma do Windows.
-- **Apps já configurados**: os navegadores abrem direto no Google ou no DuckDuckGo, sem telas de boas-vindas e sem pedir para virar o padrão.
-- **Limpeza da Microsoft** (cada item é opcional): esconder o Edge, barra de tarefas limpa, sem dicas e anúncios, Defender desligado.
-- **Progresso** da preparação aparece na própria janela.
-- **Avisos claros** quando o Sandbox não pode abrir (Windows Home, Sandbox desligado ou virtualização desligada), com o que fazer.
+- **Ready-made presets** (Complete, Browse, Isolated), and you can save your own.
+- **Isolation meter** (click it to see what each option opens), showing how separated the Sandbox is from your PC with the chosen options.
+- **RAM, internet, graphics card and copy and paste**, on or off.
+- **Shared folder** with the PC, writable or read-only.
+- **Wallpaper**: the same as your PC's, the default one, or an image of your own.
+- **Apps installed automatically**, in their latest version: Firefox, Chrome and WinRAR, and any other winget app through search (Brave, VLC, Python...). You choose which ones get pinned to the taskbar.
+- **Apps from your PC**: add any program or installer, or let the launcher find the most relevant installed ones. Inside, it tries to download the app again through winget; if that fails, it uses the program's folder on your PC (read-only) or runs the installer.
+- **Search** in the app list.
+- **Languages**: English, Portuguese, Spanish, French, German and Italian (or the system one). The installer also speaks the Windows language.
+- **Apps already configured**: browsers open straight on Google or DuckDuckGo, without welcome screens and without asking to become the default.
+- **Microsoft cleanup** (each item is optional): hide Edge, clean taskbar, no tips and ads, Defender off.
+- **Setup progress** shows in the window itself.
+- **Clear notices** when the Sandbox can't open (Windows Home, Sandbox turned off or virtualization off), with what to do.
 
-<p align="center"><img src="docs/ativar.png" alt="Aviso quando o Windows Sandbox está desligado" width="380"></p>
+<p align="center"><img src="docs/enable.png" alt="Notice when Windows Sandbox is turned off" width="380"></p>
 
-## Onde ficam as coisas
+## Where things live
 
-| O quê | Onde |
+| What | Where |
 |---|---|
-| Programa | `%LOCALAPPDATA%\Programs\Sandbox Launcher` |
-| Suas predefinições e última escolha | `%LOCALAPPDATA%\Sandbox Launcher` |
-| Pasta compartilhada (padrão, dá para trocar na janela) | `Documentos\Sandbox Compartilhado` |
-| Registro da última preparação | `%LOCALAPPDATA%\Sandbox Launcher\status\preparacao.log` |
+| Program | `%LOCALAPPDATA%\Programs\Sandbox Launcher` |
+| Your presets and last choice | `%LOCALAPPDATA%\Sandbox Launcher` |
+| Shared folder (default, can be changed in the window) | `Documents\Sandbox Compartilhado` |
+| Log of the last setup | `%USERPROFILE%\.sandbox-launcher\status\preparacao.log` |
 
-## Como funciona
+## How it works
 
-A janela (`src/SandboxLauncher.ps1`, PowerShell + WPF) gera um arquivo `.wsb` com as opções escolhidas e abre o Sandbox. Lá dentro, `src/preparar.ps1` roda ao entrar no Windows: aplica o wallpaper e os ajustes, baixa os apps dos sites oficiais e os configura. Ele também escreve o progresso numa pasta que a janela acompanha.
+The window (`src/SandboxLauncher.ps1`, PowerShell + WPF) builds a `.wsb` file with the chosen options and opens the Sandbox. Inside, `src/prepare.ps1` runs at sign-in: it applies the wallpaper and the tweaks, downloads the apps from the official sites and configures them. It also writes its progress to a folder the window watches.
 
-Para acompanhar o progresso até no modo Isolado, o Sandbox sempre recebe uma pasta pequena com permissão de escrita. Ela só guarda o arquivo de status e o registro.
+Windows Sandbox can't open a `.wsb` or share folders from inside `AppData`, so the `.wsb` and the folders handed to the Sandbox live in a hidden folder, `%USERPROFILE%\.sandbox-launcher`. To show progress even in Isolated mode, the Sandbox always gets that small writable folder. It only holds the status file and the log.
 
-## Licença
+The UI text is written in Portuguese in the code; `src/languages.tsv` holds the translations into the other languages. New UI text needs a line there.
 
-MIT. Veja [LICENSE](LICENSE).
+## License
+
+MIT. See [LICENSE](LICENSE).
