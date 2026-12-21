@@ -1,4 +1,4 @@
-# Gera src\icone.ico (16 a 256 px): quadrado arredondado azul com uma caixa branca aberta.
+# Builds src\icone.ico (16 to 256 px): a blue rounded square with an open white box.
 Add-Type -AssemblyName System.Drawing
 $out = Join-Path $PSScriptRoot '..\src\icone.ico'
 $sizes = 16, 24, 32, 48, 64, 256
@@ -6,14 +6,14 @@ $pngs = foreach ($s in $sizes) {
   $bmp = New-Object Drawing.Bitmap $s, $s
   $g = [Drawing.Graphics]::FromImage($bmp); $g.SmoothingMode = 'AntiAlias'; $g.PixelOffsetMode = 'HighQuality'
   $k = $s / 256.0
-  # Fundo
+  # Background
   $r = 56 * $k; $m = 8 * $k; $wd = $s - 2 * $m
   $p = New-Object Drawing.Drawing2D.GraphicsPath
   $p.AddArc($m, $m, 2 * $r, 2 * $r, 180, 90); $p.AddArc($m + $wd - 2 * $r, $m, 2 * $r, 2 * $r, 270, 90)
   $p.AddArc($m + $wd - 2 * $r, $m + $wd - 2 * $r, 2 * $r, 2 * $r, 0, 90); $p.AddArc($m, $m + $wd - 2 * $r, 2 * $r, 2 * $r, 90, 90); $p.CloseFigure()
   $br = New-Object Drawing.Drawing2D.LinearGradientBrush((New-Object Drawing.PointF 0, 0), (New-Object Drawing.PointF $s, $s), [Drawing.Color]::FromArgb(255, 76, 141, 255), [Drawing.Color]::FromArgb(255, 0, 80, 179))
   $g.FillPath($br, $p)
-  # Caixa (cubo) em linhas brancas
+  # Box (cube) in white lines
   $pw = [math]::Max(1.4, 16 * $k)
   $pen = New-Object Drawing.Pen ([Drawing.Color]::White), $pw; $pen.LineJoin = 'Round'; $pen.StartCap = 'Round'; $pen.EndCap = 'Round'
   function P($x, $y) { New-Object Drawing.PointF ($x * $k), ($y * $k) }
